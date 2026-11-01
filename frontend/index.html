@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Authenticity Validator • Universal Document Verification</title>
+    <style>
+        :root {
+            --bg-base: #090d16;
+            --bg-card: #131b2e;
+            --bg-card-hover: #1a253f;
+            --border: #23304c;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-glow: rgba(56, 189, 248, 0.2);
+            --low: #10b981;
+            --medium: #f59e0b;
+            --high: #ef4444;
+            --unverifiable: #64748b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            padding: 20px 40px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(19, 27, 46, 0.7);
+            backdrop-filter: blur(8px);
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .logo-badge {
+            background: linear-gradient(135deg, #0284c7, #38bdf8);
+            color: #fff;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 800;
+        }
+
+        .main-container {
+            max-width: 1200px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 30px 20px;
+            flex: 1;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 30px;
+        }
+
+        @media (max-width: 900px) {
+            .grid-2 { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .card h2 {
+            font-size: 1.15rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-main);
+        }
+
+        .dropzone {
+            border: 2px dashed var(--border);
+            border-radius: 10px;
+            padding: 30px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: rgba(15, 23, 42, 0.4);
+            margin-bottom: 16px;
+        }
+
+        .dropzone:hover, .dropzone.dragover {
+            border-color: var(--accent);
+            background: var(--accent-glow);
+        }
+
+        .dropzone svg {
+            width: 40px;
+            height: 40px;
+            fill: none;
+            stroke: var(--accent);
+            stroke-width: 2;
+            margin-bottom: 10px;
+        }
+
+        .dropzone p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .file-selected {
+            font-size: 0.85rem;
+            color: var(--accent);
+            margin-top: 8px;
+            font-weight: 600;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #0284c7, #38bdf8);
+            color: #fff;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            width: 100%;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px var(--accent-glow);
+        }
+
+        .btn:hover {
+            opacity: 0.95;
+            transform: translateY(-1px);
+        }
+
+        .btn:disabled {
+            background: #334155;
+            color: #64748b;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+
+        /* Results dashboard */
+        #results-section {
+            display: none;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 6px 14px;
+            border-radius: 9999px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        .badge-LOW { background: rgba(16, 185, 129, 0.2); color: var(--low); border: 1px solid var(--low); }
+        .badge-MEDIUM { background: rgba(245, 158, 11, 0.2); color: var(--medium); border: 1px solid var(--medium); }
+        .badge-HIGH { background: rgba(239, 68, 68, 0.2); color: var(--high); border: 1px solid var(--high); }
+        .badge-UNVERIFIABLE { background: rgba(100, 116, 139, 0.2); color: var(--unverifiable); border: 1px solid var(--unverifiable); }
+
+        .trust-ladder {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 16px 0;
+            flex-wrap: wrap;
+        }
+
+        .ladder-step {
+            flex: 1;
+            min-width: 90px;
+            padding: 10px 8px;
+            background: rgba(15, 23, 42, 0.5);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            text-align: center;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .ladder-step.active {
+            border-color: var(--accent);
+            color: var(--text-main);
+            background: rgba(56, 189, 248, 0.15);
+            box-shadow: 0 0 10px var(--accent-glow);
+        }
+
+        .findings-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 16px;
+            font-size: 0.85rem;
+        }
+
+        .findings-table th, .findings-table td {
+            padding: 10px 14px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .findings-table th {
+            color: var(--text-muted);
+            font-weight: 600;
+            background: rgba(15, 23, 42, 0.4);
+        }
+
+        .passport-box {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 14px;
+            font-family: monospace;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            word-break: break-all;
+            margin-top: 10px;
+        }
+
+        .loader {
+            display: none;
+            text-align: center;
+            padding: 30px;
+        }
+
+        .spinner {
+            border: 3px solid rgba(56, 189, 248, 0.1);
+            border-top: 3px solid var(--accent);
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 12px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo">
+            <span>Authenticity Validator</span>
+            <span class="logo-badge">ENTERPRISE CORE</span>
+        </div>
+        <div style="font-size: 0.85rem; color: var(--text-muted);">
+            Offline-Ready &bull; Cryptographic Passport &bull; Zero Data Persistence
+        </div>
+    </header>
+
+    <div class="main-container">
+        <div class="grid-2">
+            <!-- Upload Panel -->
+            <div class="card">
+                <h2>Document Submission</h2>
+                <div class="dropzone" id="primary-dropzone" onclick="document.getElementById('file-input').click()">
+                    <svg viewBox="0 0 24 24"><path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+                    <p>Drag & drop document or <strong>browse</strong></p>
+                    <p style="font-size: 0.75rem; margin-top: 4px;">PDF, PNG, JPG/JPEG, DOCX (Max 20MB)</p>
+                    <div class="file-selected" id="file-name-label"></div>
+                </div>
+                <input type="file" id="file-input" style="display: none;" onchange="handleFileSelect(this, 'file-name-label')">
+
+                <h3 style="font-size: 0.9rem; margin-top: 16px; margin-bottom: 8px; color: var(--text-muted);">Optional Genuine Reference (R4)</h3>
+                <div class="dropzone" style="padding: 16px;" onclick="document.getElementById('ref-input').click()">
+                    <p style="font-size: 0.8rem;">Attach genuine reference sample (Optional)</p>
+                    <div class="file-selected" id="ref-name-label"></div>
+                </div>
+                <input type="file" id="ref-input" style="display: none;" onchange="handleFileSelect(this, 'ref-name-label')">
+
+                <button class="btn" id="verify-btn" onclick="submitVerification()">Verify Authenticity</button>
+            </div>
+
+            <!-- Evidence Passport Verification Card -->
+            <div class="card">
+                <h2>Evidence Passport Offline Validator (C4)</h2>
+                <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 14px;">
+                    Verify the authenticity and untampered status of any prior verification report using its Ed25519 cryptographic signature.
+                </p>
+                <div class="dropzone" style="padding: 20px;" onclick="document.getElementById('passport-input').click()">
+                    <p style="font-size: 0.85rem;">Upload Report JSON with Evidence Passport</p>
+                    <div class="file-selected" id="passport-file-label"></div>
+                </div>
+                <input type="file" id="passport-input" accept=".json" style="display: none;" onchange="handlePassportUpload(this)">
+                <div id="passport-result" style="margin-top: 12px; font-size: 0.85rem;"></div>
+            </div>
+        </div>
+
+        <!-- Spinner -->
+        <div class="card loader" id="loader">
+            <div class="spinner"></div>
+            <p style="color: var(--text-muted); font-size: 0.9rem;">Executing multi-layered forensic & cryptographic checks...</p>
+        </div>
+
+        <!-- Verification Results Dashboard -->
+        <div id="results-section">
+            <div class="card" style="margin-bottom: 24px;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 14px;">
+                    <div>
+                        <span id="risk-badge" class="badge">LOW</span>
+                        <h1 id="result-title" style="font-size: 1.4rem; font-weight: 700; margin-top: 10px;">Document Assessment</h1>
+                        <p id="result-explanation" style="color: var(--text-muted); margin-top: 6px; font-size: 0.95rem;"></p>
+                    </div>
+                    <div style="text-align: right;">
+                        <div style="font-size: 0.8rem; color: var(--text-muted);">CONFIDENCE</div>
+                        <div id="confidence-value" style="font-size: 1.8rem; font-weight: 800; color: var(--accent);">95%</div>
+                        <button class="btn" style="width: auto; padding: 8px 16px; margin-top: 8px; font-size: 0.8rem;" onclick="downloadPdfReport()">Download PDF Report</button>
+                    </div>
+                </div>
+
+                <!-- Trust Ladder (C1) -->
+                <div style="margin-top: 24px;">
+                    <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted); margin-bottom: 8px;">TRUST LADDER LEVEL ACHIEVED</div>
+                    <div class="trust-ladder" id="trust-ladder">
+                        <div class="ladder-step" id="step-L0">L0<br/><span style="font-size: 0.7rem;">Format</span></div>
+                        <div class="ladder-step" id="step-L1">L1<br/><span style="font-size: 0.7rem;">Consistency</span></div>
+                        <div class="ladder-step" id="step-L2">L2<br/><span style="font-size: 0.7rem;">Crypto/Sig</span></div>
+                        <div class="ladder-step" id="step-L3">L3<br/><span style="font-size: 0.7rem;">Reference</span></div>
+                        <div class="ladder-step" id="step-L4">L4<br/><span style="font-size: 0.7rem;">Issuer</span></div>
+                    </div>
+                    <div id="trust-reason" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 6px;"></div>
+                </div>
+            </div>
+
+            <!-- Granular Findings Table -->
+            <div class="card" style="margin-bottom: 24px;">
+                <h2>Forensic Findings & Evidence</h2>
+                <table class="findings-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 100px;">Severity</th>
+                            <th>Finding</th>
+                            <th style="width: 160px;">Source</th>
+                            <th style="width: 60px;">Page</th>
+                        </tr>
+                    </thead>
+                    <tbody id="findings-tbody"></tbody>
+                </table>
+            </div>
+
+            <!-- Confidence Boosters (C2) -->
+            <div class="card" style="margin-bottom: 24px;" id="boosters-card">
+                <h2>Confidence Boosters (Steps to Elevate Trust)</h2>
+                <div id="boosters-list" style="display: flex; flex-direction: column; gap: 10px; margin-top: 12px;"></div>
+            </div>
+
+            <!-- Evidence Passport (C4) -->
+            <div class="card">
+                <h2>Evidence Passport & Cryptographic Attestation (C4)</h2>
+                <div class="passport-box" id="passport-details"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let latestResult = null;
+
+        function handleFileSelect(input, labelId) {
+            if (input.files && input.files[0]) {
+                document.getElementById(labelId).innerText = input.files[0].name;
+            }
+        }
+
+        async function submitVerification() {
+            const fileInput = document.getElementById('file-input');
+            const refInput = document.getElementById('ref-input');
+            if (!fileInput.files[0]) {
+                alert('Please select a document file to verify.');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            if (refInput.files[0]) {
+                formData.append('reference_file', refInput.files[0]);
+            }
+
+            document.getElementById('loader').style.display = 'block';
+            document.getElementById('results-section').style.display = 'none';
+            document.getElementById('verify-btn').disabled = true;
+
+            try {
+                const response = await fetch('/v1/verify', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const err = await response.json();
+                    alert(`Verification Error: ${err.detail || 'Failed to process document'}`);
+                    return;
+                }
+
+                latestResult = await response.json();
+                renderResults(latestResult);
+            } catch (err) {
+                alert(`Network error: ${err.message}`);
+            } finally {
+                document.getElementById('loader').style.display = 'none';
+                document.getElementById('verify-btn').disabled = false;
+            }
+        }
+
+        function renderResults(res) {
+            document.getElementById('results-section').style.display = 'block';
+
+            // Risk badge
+            const badge = document.getElementById('risk-badge');
+            badge.className = `badge badge-${res.risk_level}`;
+            badge.innerText = `${res.risk_level} RISK`;
+
+            document.getElementById('result-explanation').innerText = res.explanation;
+            document.getElementById('confidence-value').innerText = `${Math.round(res.confidence * 100)}%`;
+
+            // Trust ladder
+            const levels = ['L0', 'L1', 'L2', 'L3', 'L4'];
+            const currentIdx = levels.indexOf(res.trust_level);
+            levels.forEach((lvl, idx) => {
+                const el = document.getElementById(`step-${lvl}`);
+                if (idx <= currentIdx) {
+                    el.classList.add('active');
+                } else {
+                    el.classList.remove('active');
+                }
+            });
+            document.getElementById('trust-reason').innerHTML = `<strong>${res.highest_trust_achieved_reason}</strong><br/>${res.why_not_higher_reason}`;
+
+            // Findings
+            const tbody = document.getElementById('findings-tbody');
+            tbody.innerHTML = '';
+            if (res.findings && res.findings.length > 0) {
+                res.findings.forEach(f => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td><span class="badge badge-${f.severity}">${f.severity}</span></td>
+                        <td><strong>${f.title}</strong><br/><span style="color: var(--text-muted); font-size: 0.8rem;">${f.evidence}</span></td>
+                        <td style="color: var(--text-muted);">${f.source}</td>
+                        <td style="color: var(--text-muted);">${f.page || 'All'}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } else {
+                tbody.innerHTML = '<tr><td colspan="4" style="color: var(--text-muted);">No anomalies detected.</td></tr>';
+            }
+
+            // Confidence Boosters
+            const boosterList = document.getElementById('boosters-list');
+            boosterList.innerHTML = '';
+            if (res.confidence_boosters && res.confidence_boosters.length > 0) {
+                res.confidence_boosters.forEach(b => {
+                    const item = document.createElement('div');
+                    item.style = 'padding: 10px 14px; background: rgba(15, 23, 42, 0.4); border: 1px solid var(--border); border-radius: 8px; font-size: 0.85rem;';
+                    item.innerHTML = `<strong>Target Level ${b.target_trust_level}:</strong> ${b.recommendation} <br/><span style="color: var(--accent); font-size: 0.8rem;">Benefit: ${b.benefit}</span>`;
+                    boosterList.appendChild(item);
+                });
+            } else {
+                document.getElementById('boosters-card').style.display = 'none';
+            }
+
+            // Evidence Passport
+            const passEl = document.getElementById('passport-details');
+            if (res.passport) {
+                passEl.innerHTML = `
+                    <div><strong>DOCUMENT SHA-256:</strong> ${res.passport.document_sha256}</div>
+                    <div><strong>REPORT SHA-256:</strong> ${res.passport.report_sha256}</div>
+                    <div><strong>ED25519 SIGNATURE:</strong> ${res.passport.signature_ed25519}</div>
+                    <div><strong>PUBLIC KEY:</strong> ${res.passport.public_key_hex}</div>
+                    <div><strong>TIMESTAMP:</strong> ${res.passport.signed_at}</div>
+                `;
+            }
+        }
+
+        async function downloadPdfReport() {
+            const fileInput = document.getElementById('file-input');
+            const refInput = document.getElementById('ref-input');
+            if (!fileInput.files[0]) return;
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            formData.append('output_format', 'pdf');
+            if (refInput.files[0]) {
+                formData.append('reference_file', refInput.files[0]);
+            }
+
+            const res = await fetch('/v1/verify', { method: 'POST', body: formData });
+            const blob = await res.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Verification_Report_${latestResult ? latestResult.verification_id : 'document'}.pdf`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+        }
+
+        async function handlePassportUpload(input) {
+            if (!input.files[0]) return;
+            document.getElementById('passport-file-label').innerText = input.files[0].name;
+
+            const text = await input.files[0].text();
+            try {
+                const reportData = JSON.parse(text);
+                if (!reportData.passport) {
+                    document.getElementById('passport-result').innerHTML = '<span style="color: var(--high);">Invalid format: missing passport object in JSON.</span>';
+                    return;
+                }
+
+                const response = await fetch('/v1/report/verify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        report_json: reportData,
+                        passport: reportData.passport
+                    })
+                });
+
+                const res = await response.json();
+                if (res.valid) {
+                    document.getElementById('passport-result').innerHTML = `<span style="color: var(--low); font-weight: 700;">&check; VALID REPORT:</span> ${res.reason}`;
+                } else {
+                    document.getElementById('passport-result').innerHTML = `<span style="color: var(--high); font-weight: 700;">&cross; TAMPER DETECTED:</span> ${res.reason}`;
+                }
+            } catch (err) {
+                document.getElementById('passport-result').innerHTML = `<span style="color: var(--high);">Error parsing JSON: ${err.message}</span>`;
+            }
+        }
+    </script>
+</body>
+</html>
