@@ -33,3 +33,4 @@ As required by **Requirement R9**, all runtime and testing packages utilized by 
 - **PyMuPDF (`fitz`)**: Excluded due to AGPL license.
 - **Ultralytics / YOLO**: Excluded due to AGPL license.
 - **Ghostscript / GPL utilities**: Excluded.
+

@@ -198,3 +198,4 @@ Below is the real measured performance across synthetic genuine baseline documen
    Visual heuristics (ELA, copy-move detection) are calibrated to prevent false alarms on clean digital typography and scans. While this guarantees 0 false positives on genuine certificates, highly sophisticated pixel-level inpainting with matched noise distributions cannot be detected by weak heuristics alone without reference baselines or digital signatures.
 3. **Scanned Documents Without Digital Signatures:**
    A high-resolution flatbed scan of a forged physical document without a verifiable QR code or digital signature can only achieve Level L1 (internal consistency). Verification cannot be proven to Level L2 or L4 without cryptographic issuer integration or physical paper forensic analysis.
+

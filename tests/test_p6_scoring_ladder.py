@@ -59,3 +59,4 @@ def test_hard_rules_determinism():
     assert risk == RiskLevel.HIGH
     assert conf >= 0.90
     assert "HIGH RISK DETECTED" in explanation
+

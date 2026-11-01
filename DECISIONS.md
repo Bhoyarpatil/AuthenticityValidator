@@ -17,3 +17,4 @@
 ## D4: Evidence Passport Cryptography (C4)
 - **Choice:** Standard Ed25519 digital signatures via the `cryptography` library. Generates verifiable cryptographic attestations for every verification report including the SHA-256 hash of the uploaded document and the report content.
 - **Verification:** An offline verification endpoint `/v1/report/verify` and CLI command enable anyone to verify report provenance without external network access.
+

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -79,7 +80,9 @@
         }
 
         @media (max-width: 900px) {
-            .grid-2 { grid-template-columns: 1fr; }
+            .grid-2 {
+                grid-template-columns: 1fr;
+            }
         }
 
         .card {
@@ -111,7 +114,8 @@
             margin-bottom: 16px;
         }
 
-        .dropzone:hover, .dropzone.dragover {
+        .dropzone:hover,
+        .dropzone.dragover {
             border-color: var(--accent);
             background: var(--accent-glow);
         }
@@ -179,10 +183,29 @@
             text-transform: uppercase;
         }
 
-        .badge-LOW { background: rgba(16, 185, 129, 0.2); color: var(--low); border: 1px solid var(--low); }
-        .badge-MEDIUM { background: rgba(245, 158, 11, 0.2); color: var(--medium); border: 1px solid var(--medium); }
-        .badge-HIGH { background: rgba(239, 68, 68, 0.2); color: var(--high); border: 1px solid var(--high); }
-        .badge-UNVERIFIABLE { background: rgba(100, 116, 139, 0.2); color: var(--unverifiable); border: 1px solid var(--unverifiable); }
+        .badge-LOW {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--low);
+            border: 1px solid var(--low);
+        }
+
+        .badge-MEDIUM {
+            background: rgba(245, 158, 11, 0.2);
+            color: var(--medium);
+            border: 1px solid var(--medium);
+        }
+
+        .badge-HIGH {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--high);
+            border: 1px solid var(--high);
+        }
+
+        .badge-UNVERIFIABLE {
+            background: rgba(100, 116, 139, 0.2);
+            color: var(--unverifiable);
+            border: 1px solid var(--unverifiable);
+        }
 
         .trust-ladder {
             display: flex;
@@ -219,7 +242,8 @@
             font-size: 0.85rem;
         }
 
-        .findings-table th, .findings-table td {
+        .findings-table th,
+        .findings-table td {
             padding: 10px 14px;
             text-align: left;
             border-bottom: 1px solid var(--border);
@@ -260,11 +284,17 @@
         }
 
         @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
         }
     </style>
 </head>
+
 <body>
     <header>
         <div class="logo">
@@ -282,19 +312,25 @@
             <div class="card">
                 <h2>Document Submission</h2>
                 <div class="dropzone" id="primary-dropzone" onclick="document.getElementById('file-input').click()">
-                    <svg viewBox="0 0 24 24"><path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+                    <svg viewBox="0 0 24 24">
+                        <path
+                            d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                    </svg>
                     <p>Drag & drop document or <strong>browse</strong></p>
                     <p style="font-size: 0.75rem; margin-top: 4px;">PDF, PNG, JPG/JPEG, DOCX (Max 20MB)</p>
                     <div class="file-selected" id="file-name-label"></div>
                 </div>
-                <input type="file" id="file-input" style="display: none;" onchange="handleFileSelect(this, 'file-name-label')">
+                <input type="file" id="file-input" style="display: none;"
+                    onchange="handleFileSelect(this, 'file-name-label')">
 
-                <h3 style="font-size: 0.9rem; margin-top: 16px; margin-bottom: 8px; color: var(--text-muted);">Optional Genuine Reference (R4)</h3>
+                <h3 style="font-size: 0.9rem; margin-top: 16px; margin-bottom: 8px; color: var(--text-muted);">Optional
+                    Genuine Reference (R4)</h3>
                 <div class="dropzone" style="padding: 16px;" onclick="document.getElementById('ref-input').click()">
                     <p style="font-size: 0.8rem;">Attach genuine reference sample (Optional)</p>
                     <div class="file-selected" id="ref-name-label"></div>
                 </div>
-                <input type="file" id="ref-input" style="display: none;" onchange="handleFileSelect(this, 'ref-name-label')">
+                <input type="file" id="ref-input" style="display: none;"
+                    onchange="handleFileSelect(this, 'ref-name-label')">
 
                 <button class="btn" id="verify-btn" onclick="submitVerification()">Verify Authenticity</button>
             </div>
@@ -303,13 +339,16 @@
             <div class="card">
                 <h2>Evidence Passport Offline Validator (C4)</h2>
                 <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 14px;">
-                    Verify the authenticity and untampered status of any prior verification report using its Ed25519 cryptographic signature.
+                    Verify the authenticity and untampered status of any prior verification report using its Ed25519
+                    cryptographic signature.
                 </p>
-                <div class="dropzone" style="padding: 20px;" onclick="document.getElementById('passport-input').click()">
+                <div class="dropzone" style="padding: 20px;"
+                    onclick="document.getElementById('passport-input').click()">
                     <p style="font-size: 0.85rem;">Upload Report JSON with Evidence Passport</p>
                     <div class="file-selected" id="passport-file-label"></div>
                 </div>
-                <input type="file" id="passport-input" accept=".json" style="display: none;" onchange="handlePassportUpload(this)">
+                <input type="file" id="passport-input" accept=".json" style="display: none;"
+                    onchange="handlePassportUpload(this)">
                 <div id="passport-result" style="margin-top: 12px; font-size: 0.85rem;"></div>
             </div>
         </div>
@@ -317,34 +356,46 @@
         <!-- Spinner -->
         <div class="card loader" id="loader">
             <div class="spinner"></div>
-            <p style="color: var(--text-muted); font-size: 0.9rem;">Executing multi-layered forensic & cryptographic checks...</p>
+            <p style="color: var(--text-muted); font-size: 0.9rem;">Executing multi-layered forensic & cryptographic
+                checks...</p>
         </div>
 
         <!-- Verification Results Dashboard -->
         <div id="results-section">
             <div class="card" style="margin-bottom: 24px;">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 14px;">
+                <div
+                    style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 14px;">
                     <div>
                         <span id="risk-badge" class="badge">LOW</span>
-                        <h1 id="result-title" style="font-size: 1.4rem; font-weight: 700; margin-top: 10px;">Document Assessment</h1>
-                        <p id="result-explanation" style="color: var(--text-muted); margin-top: 6px; font-size: 0.95rem;"></p>
+                        <h1 id="result-title" style="font-size: 1.4rem; font-weight: 700; margin-top: 10px;">Document
+                            Assessment</h1>
+                        <p id="result-explanation"
+                            style="color: var(--text-muted); margin-top: 6px; font-size: 0.95rem;"></p>
                     </div>
                     <div style="text-align: right;">
                         <div style="font-size: 0.8rem; color: var(--text-muted);">CONFIDENCE</div>
-                        <div id="confidence-value" style="font-size: 1.8rem; font-weight: 800; color: var(--accent);">95%</div>
-                        <button class="btn" style="width: auto; padding: 8px 16px; margin-top: 8px; font-size: 0.8rem;" onclick="downloadPdfReport()">Download PDF Report</button>
+                        <div id="confidence-value" style="font-size: 1.8rem; font-weight: 800; color: var(--accent);">
+                            95%</div>
+                        <button class="btn" style="width: auto; padding: 8px 16px; margin-top: 8px; font-size: 0.8rem;"
+                            onclick="downloadPdfReport()">Download PDF Report</button>
                     </div>
                 </div>
 
                 <!-- Trust Ladder (C1) -->
                 <div style="margin-top: 24px;">
-                    <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted); margin-bottom: 8px;">TRUST LADDER LEVEL ACHIEVED</div>
+                    <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted); margin-bottom: 8px;">
+                        TRUST LADDER LEVEL ACHIEVED</div>
                     <div class="trust-ladder" id="trust-ladder">
-                        <div class="ladder-step" id="step-L0">L0<br/><span style="font-size: 0.7rem;">Format</span></div>
-                        <div class="ladder-step" id="step-L1">L1<br/><span style="font-size: 0.7rem;">Consistency</span></div>
-                        <div class="ladder-step" id="step-L2">L2<br/><span style="font-size: 0.7rem;">Crypto/Sig</span></div>
-                        <div class="ladder-step" id="step-L3">L3<br/><span style="font-size: 0.7rem;">Reference</span></div>
-                        <div class="ladder-step" id="step-L4">L4<br/><span style="font-size: 0.7rem;">Issuer</span></div>
+                        <div class="ladder-step" id="step-L0">L0<br /><span style="font-size: 0.7rem;">Format</span>
+                        </div>
+                        <div class="ladder-step" id="step-L1">L1<br /><span
+                                style="font-size: 0.7rem;">Consistency</span></div>
+                        <div class="ladder-step" id="step-L2">L2<br /><span style="font-size: 0.7rem;">Crypto/Sig</span>
+                        </div>
+                        <div class="ladder-step" id="step-L3">L3<br /><span style="font-size: 0.7rem;">Reference</span>
+                        </div>
+                        <div class="ladder-step" id="step-L4">L4<br /><span style="font-size: 0.7rem;">Issuer</span>
+                        </div>
                     </div>
                     <div id="trust-reason" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 6px;"></div>
                 </div>
@@ -369,7 +420,8 @@
             <!-- Confidence Boosters (C2) -->
             <div class="card" style="margin-bottom: 24px;" id="boosters-card">
                 <h2>Confidence Boosters (Steps to Elevate Trust)</h2>
-                <div id="boosters-list" style="display: flex; flex-direction: column; gap: 10px; margin-top: 12px;"></div>
+                <div id="boosters-list" style="display: flex; flex-direction: column; gap: 10px; margin-top: 12px;">
+                </div>
             </div>
 
             <!-- Evidence Passport (C4) -->
@@ -554,4 +606,5 @@
         }
     </script>
 </body>
+
 </html>
