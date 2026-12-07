@@ -10,7 +10,9 @@ from app.models.schemas import (
     DocumentMetadata,
     EvidencePassport,
     Finding,
+    ReferenceComparison,
     RiskLevel,
+    ScoreBreakdown,
     TrustLevel,
     VerificationResult,
 )
@@ -26,6 +28,11 @@ def generate_json_report(
     findings: list[Finding],
     boosters: list[ConfidenceBooster],
     explanation: str,
+    breakdown: ScoreBreakdown | None = None,
+    reference_comparison: ReferenceComparison | None = None,
+    not_performed: list[str] | None = None,
+    analysis_limitation: str | None = None,
+    limitation_reason: str | None = None,
 ) -> VerificationResult:
     """Construct complete VerificationResult with privacy masking and Evidence Passport (C4)."""
     now = datetime.now(UTC)
@@ -45,18 +52,20 @@ def generate_json_report(
     # Apply privacy masking across all finding evidences and metadata (R6)
     masked_findings = []
     for f in findings:
-        masked_f = Finding(
+        masked_findings.append(Finding(
             id=f.id,
             title=f.title,
             severity=f.severity,
             evidence=mask_data(f.evidence),
             source=f.source,
             page=f.page,
+            category=f.category,
             metadata=mask_data(f.metadata),
-        )
-        masked_findings.append(masked_f)
+        ))
 
-    masked_explanation = mask_data(explanation)
+    masked_reference = None
+    if reference_comparison is not None:
+        masked_reference = ReferenceComparison.model_validate(mask_data(reference_comparison.model_dump()))
 
     # 1. Build partial result without passport
     partial_result = VerificationResult(
@@ -70,7 +79,12 @@ def generate_json_report(
         document_metadata=metadata,
         findings=masked_findings,
         confidence_boosters=boosters,
-        explanation=masked_explanation,
+        explanation=mask_data(explanation),
+        score_breakdown=breakdown,
+        reference_comparison=masked_reference,
+        not_performed=not_performed or [],
+        analysis_limitation=analysis_limitation,
+        limitation_reason=limitation_reason,
         passport=None,
     )
 

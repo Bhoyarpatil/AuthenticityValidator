@@ -1,0 +1,231 @@
+[
+  {
+    "name": "pdf_reportlab",
+    "status": 200,
+    "risk": "MEDIUM",
+    "conf": 0.35,
+    "limitation": null,
+    "signals": [
+      "M:meta_pdf_trailer_id_mismatch"
+    ],
+    "expect": null
+  },
+  {
+    "name": "pdf_libreoffice",
+    "status": 200,
+    "risk": "MEDIUM",
+    "conf": 0.35,
+    "limitation": null,
+    "signals": [
+      "M:meta_pdf_trailer_id_mismatch"
+    ],
+    "expect": null
+  },
+  {
+    "name": "pdf_word",
+    "status": 200,
+    "risk": "MEDIUM",
+    "conf": 0.35,
+    "limitation": null,
+    "signals": [
+      "M:meta_pdf_trailer_id_mismatch"
+    ],
+    "expect": null
+  },
+  {
+    "name": "pdf_browser_print",
+    "status": 200,
+    "risk": "MEDIUM",
+    "conf": 0.35,
+    "limitation": null,
+    "signals": [
+      "M:meta_pdf_trailer_id_mismatch"
+    ],
+    "expect": null
+  },
+  {
+    "name": "pdf_trailer_id_differs",
+    "status": 200,
+    "risk": "MEDIUM",
+    "conf": 0.35,
+    "limitation": null,
+    "signals": [
+      "M:meta_pdf_trailer_id_mismatch"
+    ],
+    "expect": null
+  },
+  {
+    "name": "pdf_no_trailer_id",
+    "status": 200,
+    "risk": "LOW",
+    "conf": 0.57,
+    "limitation": null,
+    "signals": [],
+    "expect": null
+  },
+  {
+    "name": "pdf_single_incremental_save",
+    "status": 200,
+    "risk": "MEDIUM",
+    "conf": 0.35,
+    "limitation": null,
+    "signals": [
+      "M:meta_pdf_trailer_id_mismatch"
+    ],
+    "expect": null
+  },
+  {
+    "name": "scan_noise_rotated_jpg",
+    "status": 200,
+    "risk": "LOW",
+    "conf": 0.35,
+    "limitation": "LIMITED_ANALYSIS",
+    "signals": [],
+    "expect": null
+  },
+  {
+    "name": "scan_noise_rotated_png",
+    "status": 200,
+    "risk": "LOW",
+    "conf": 0.35,
+    "limitation": "LIMITED_ANALYSIS",
+    "signals": [],
+    "expect": null
+  },
+  {
+    "name": "phone_photo_exif_jpg",
+    "status": 200,
+    "risk": "LOW",
+    "conf": 0.56,
+    "limitation": null,
+    "signals": [],
+    "expect": null
+  },
+  {
+    "name": "phone_photo_noexif_jpg",
+    "status": 200,
+    "risk": "LOW",
+    "conf": 0.35,
+    "limitation": "LIMITED_ANALYSIS",
+    "signals": [],
+    "expect": null
+  },
+  {
+    "name": "hindi_png",
+    "status": 200,
+    "risk": "LOW",
+    "conf": 0.35,
+    "limitation": "LIMITED_ANALYSIS",
+    "signals": [],
+    "expect": null
+  },
+  {
+    "name": "marathi_jpg",
+    "status": 200,
+    "risk": "LOW",
+    "conf": 0.35,
+    "limitation": "LIMITED_ANALYSIS",
+    "signals": [],
+    "expect": null
+  },
+  {
+    "name": "pct_76_4",
+    "status": 200,
+    "risk": "MEDIUM",
+    "conf": 0.35,
+    "limitation": null,
+    "signals": [
+      "M:meta_pdf_trailer_id_mismatch"
+    ],
+    "expect": null
+  },
+  {
+    "name": "pct_76_40",
+    "status": 200,
+    "risk": "MEDIUM",
+    "conf": 0.35,
+    "limitation": null,
+    "signals": [
+      "M:meta_pdf_trailer_id_mismatch"
+    ],
+    "expect": null
+  },
+  {
+    "name": "pct_76_41",
+    "status": 200,
+    "risk": "MEDIUM",
+    "conf": 0.35,
+    "limitation": null,
+    "signals": [
+      "M:meta_pdf_trailer_id_mismatch"
+    ],
+    "expect": null
+  },
+  {
+    "name": "invoice_many_numbers",
+    "status": 200,
+    "risk": "HIGH",
+    "conf": 0.9,
+    "limitation": null,
+    "signals": [
+      "H:gstin_fail_27",
+      "M:meta_pdf_trailer_id_mismatch"
+    ],
+    "expect": null
+  },
+  {
+    "name": "twelve_digit_order_id",
+    "status": 200,
+    "risk": "MEDIUM",
+    "conf": 0.35,
+    "limitation": null,
+    "signals": [
+      "M:meta_pdf_trailer_id_mismatch"
+    ],
+    "expect": null
+  },
+  {
+    "name": "twelve_digit_phone_code",
+    "status": 200,
+    "risk": "MEDIUM",
+    "conf": 0.35,
+    "limitation": null,
+    "signals": [
+      "M:meta_pdf_trailer_id_mismatch"
+    ],
+    "expect": null
+  },
+  {
+    "name": "twelve_digit_enrollment",
+    "status": 200,
+    "risk": "MEDIUM",
+    "conf": 0.35,
+    "limitation": null,
+    "signals": [
+      "M:meta_pdf_trailer_id_mismatch"
+    ],
+    "expect": null
+  },
+  {
+    "name": "repeated_logo_letterhead",
+    "status": 200,
+    "risk": "MEDIUM",
+    "conf": 0.4,
+    "limitation": null,
+    "signals": [
+      "M:weak_signals_copymove_detected_p1"
+    ],
+    "expect": null
+  },
+  {
+    "name": "table_borders_blank_rows",
+    "status": 200,
+    "risk": "MEDIUM",
+    "conf": 0.4,
+    "limitation": null,
+    "signals": [
+      "M:weak_signals_copymove_detected_p1"
+    ],
+    "expect": null
+  }
+]

@@ -39,6 +39,7 @@ class Finding(BaseModel):
     evidence: str = Field(..., description="Objective evidence observed")
     source: str = Field(..., description="Check or heuristic source module")
     page: int | None = Field(None, description="Page number where finding occurred (1-indexed)")
+    category: str | None = Field(None, description="Check category (cryptographic, integrity, consistency, ...)")
     metadata: dict[str, Any] = Field(default_factory=dict, description="Supplementary technical metadata")
 
 
@@ -75,6 +76,37 @@ class EvidencePassport(BaseModel):
     issuer: str = "AuthenticityValidator-PassportService"
 
 
+class ScoreComponent(BaseModel):
+    """One signed contribution to the displayed confidence number (in percentage points)."""
+    signal: str
+    points: int
+    kind: str = Field(..., description="base | add | subtract | cap")
+    detail: str = ""
+
+
+class ScoreBreakdown(BaseModel):
+    """Explains the confidence number. components[].points always sum to total_points."""
+    meaning: str
+    components: list[ScoreComponent]
+    total_points: int
+
+
+class ReferenceComparison(BaseModel):
+    """Structured outcome of comparing the upload against a user-supplied reference."""
+    performed: bool
+    status: str = Field(..., description="not_supplied | identical_file | unreadable | type_mismatch | "
+                                         "compared_match | compared_differences | compared_inconclusive")
+    summary: str
+    document_type: str | None = None
+    reference_type: str | None = None
+    text_similarity: float | None = None
+    layout_similarity: float | None = None
+    visual_similarity: float | None = None
+    field_match_ratio: float | None = None
+    field_comparisons: list[dict[str, Any]] = Field(default_factory=list)
+    independent_reference: bool = False
+
+
 class VerificationResult(BaseModel):
     """Complete verification assessment result (R2, C1, C2, C4)."""
     verification_id: str
@@ -88,6 +120,11 @@ class VerificationResult(BaseModel):
     findings: list[Finding]
     confidence_boosters: list[ConfidenceBooster]
     explanation: str
+    score_breakdown: ScoreBreakdown | None = None
+    reference_comparison: ReferenceComparison | None = None
+    not_performed: list[str] = Field(default_factory=list, description="Checks that could not be performed")
+    analysis_limitation: str | None = Field(None, description="LIMITED_ANALYSIS or None")
+    limitation_reason: str | None = Field(None, description="Plain-language reason for the analysis limitation")
     passport: EvidencePassport | None = None
 
 
@@ -115,3 +152,5 @@ class ReportVerificationResponse(BaseModel):
     verified_document_sha256: str | None = None
     verified_report_sha256: str | None = None
     signed_at: datetime | None = None
+
+    issued_by_this_instance: bool | None = None

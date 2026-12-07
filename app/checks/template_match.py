@@ -15,9 +15,16 @@ class TemplateMatchCheck(BaseCheck):
     category = "reference"
     weight = 1.3
     applies_to = ["*"]
+    priority = 80
 
     def run(self, bundle: DocumentBundle, context: dict[str, Any]) -> list[Finding]:
         findings: list[Finding] = []
+
+        if len(bundle.full_text.strip()) < 30:
+            return [self.create_finding(
+                "template_not_evaluable", "Template Matching: Not Performed (No Readable Text)", Severity.INFO,
+                "No readable text was available, so the document could not be compared with registered templates.",
+                metadata={"not_performed": True})]
 
         # Find best matching registered template
         match = template_registry.match_template(bundle.full_text, bundle.page_count)

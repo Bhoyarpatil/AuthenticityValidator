@@ -57,6 +57,7 @@ class AcademicDoiCheck(BaseCheck):
     category = "semantic"
     weight = 1.0
     applies_to = ["*"]
+    priority = 70
 
     def run(self, bundle: DocumentBundle, context: dict[str, Any]) -> list[Finding]:
         findings: list[Finding] = []
@@ -82,11 +83,11 @@ class AcademicDoiCheck(BaseCheck):
                 findings.append(
                     self.create_finding(
                         f"doi_offline_{doi[:15]}",
-                        "DOI Verification Skipped (Offline Mode)",
+                        "DOI Verification: Not Performed (Network Checks Disabled)",
                         Severity.INFO,
-                        f"Detected academic DOI '{doi}'. Public Crossref registry verification is "
-                        "UNVERIFIABLE in offline mode (set ENABLE_NETWORK_CHECKS=true to enable).",
-                        metadata={"doi": doi, "unverifiable": True}
+                        f"Detected academic DOI '{doi}'. Public Crossref registry verification was not performed "
+                        "(network checks disabled by configuration: ENABLE_NETWORK_CHECKS=false). Status is UNVERIFIABLE.",
+                        metadata={"doi": doi, "unverifiable": True, "not_performed": True}
                     )
                 )
                 continue
@@ -99,17 +100,23 @@ class AcademicDoiCheck(BaseCheck):
                 title = result.get("title", "")
                 authors = result.get("authors", [])
 
-                # Compare title similarity if document contains title-like strings
-                similarity = fuzz.partial_ratio(title.lower(), full_text.lower())
-                if similarity < 40 and len(title) > 10:
+                # Compare title against prominent document title candidate lines
+                lines = [l.strip() for l in full_text.splitlines() if l.strip() and not l.strip().lower().startswith(("abstract", "doi", "reference", "nature", "http", "vol"))]
+                best_similarity = 0.0
+                for candidate in lines[:4]:
+                    r = fuzz.ratio(title.lower(), candidate.lower())
+                    ts = fuzz.token_set_ratio(title.lower(), candidate.lower())
+                    best_similarity = max(best_similarity, float(r), float(ts))
+
+                if best_similarity < 45.0 and len(title) > 6:
                     findings.append(
                         self.create_finding(
                             f"doi_mismatch_{doi[:15]}",
                             "DOI Title Mismatch Detected",
                             Severity.HIGH,
-                            f"DOI '{doi}' registered as '{title}', but document text does not match "
-                            f"the registered academic work (similarity: {similarity:.1f}%).",
-                            metadata={"doi": doi, "registered_title": title}
+                            f"DOI '{doi}' registered as '{title}', but document title does not match "
+                            f"the registered academic work (highest similarity: {best_similarity:.1f}%).",
+                            metadata={"doi": doi, "registered_title": title, "evidence_strength": 90}
                         )
                     )
                 else:
@@ -128,10 +135,11 @@ class AcademicDoiCheck(BaseCheck):
                 findings.append(
                     self.create_finding(
                         f"doi_404_{doi[:15]}",
-                        "DOI Not Found in Crossref Registry",
-                        Severity.MEDIUM,
-                        f"Academic DOI '{doi}' was not found in the Crossref public database.",
-                        metadata={"doi": doi}
+                        "Fake or Unregistered Academic DOI Detected",
+                        Severity.HIGH,
+                        f"Academic DOI '{doi}' was not found in the Crossref public registry (returned 404 Not Found). "
+                        "The citation identifier does not exist.",
+                        metadata={"doi": doi, "evidence_strength": 90}
                     )
                 )
 
@@ -140,10 +148,10 @@ class AcademicDoiCheck(BaseCheck):
                 findings.append(
                     self.create_finding(
                         f"doi_unverifiable_{doi[:15]}",
-                        "Crossref Registry Unavailable",
+                        "Crossref Registry Unavailable (Unverifiable)",
                         Severity.INFO,
-                        f"DOI '{doi}' could not be verified due to external network/service error. "
-                        "Status: UNVERIFIABLE.",
+                        f"DOI '{doi}' could not be verified due to an external network or service error. "
+                        "Status: UNVERIFIABLE (network failure does not indicate the document is fake).",
                         metadata={"doi": doi, "unverifiable": True}
                     )
                 )

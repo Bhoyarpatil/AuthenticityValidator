@@ -1,0 +1,170 @@
+{
+  "G01_certificate.pdf": {
+    "truth": "genuine",
+    "note": "Digital certificate, valid Verhoeff reg id, consistent dates"
+  },
+  "G02_marksheet.pdf": {
+    "truth": "genuine",
+    "note": "Digital marksheet, arithmetic consistent, valid Verhoeff id"
+  },
+  "G03_marksheet.png": {
+    "truth": "genuine",
+    "note": "Clean image marksheet (rendered), consistent arithmetic"
+  },
+  "G04_marksheet_scan.jpg": {
+    "truth": "genuine",
+    "note": "Same marksheet as noisy tilted JPEG scan"
+  },
+  "G05_invoice.pdf": {
+    "truth": "genuine",
+    "note": "Invoice with valid GSTIN and plain 12-digit invoice number"
+  },
+  "G06_student_id_12digit.pdf": {
+    "truth": "genuine",
+    "note": "Genuine-style student ID whose 12-digit number has no Verhoeff scheme (should NOT be called fabricated)"
+  },
+  "G07_paper_real_doi.pdf": {
+    "truth": "genuine",
+    "note": "Paper with real DOI 10.1038/nature14539 and matching title"
+  },
+  "G08_canva_made_certificate.pdf": {
+    "truth": "genuine",
+    "note": "Genuine-content certificate made with Canva (a legitimate design tool)"
+  },
+  "G09_experience_letter.docx": {
+    "truth": "genuine",
+    "note": "Consistent period and dates"
+  },
+  "G10_hindi_marksheet.png": {
+    "truth": "genuine",
+    "note": "hi text image, consistent arithmetic (78+85+72=235; 235/300=78.33)"
+  },
+  "G10_hindi_marksheet_scan.jpg": {
+    "truth": "genuine",
+    "note": "hi text image degraded as a scan (JPEG q=70)"
+  },
+  "G11_marathi_marksheet.png": {
+    "truth": "genuine",
+    "note": "mr text image, consistent arithmetic (78+85+72=235; 235/300=78.33)"
+  },
+  "G11_marathi_marksheet_scan.jpg": {
+    "truth": "genuine",
+    "note": "mr text image degraded as a scan (JPEG q=70)"
+  },
+  "T01_changed_id_digit.pdf": {
+    "truth": "tampered",
+    "note": "Registration ID last digit altered (checksum no longer valid)"
+  },
+  "T02_consistent_forged_marksheet.pdf": {
+    "truth": "tampered",
+    "note": "Marks inflated consistently (totals and percentage recomputed): no internal contradiction exists"
+  },
+  "T03_pixel_edit_mark_inconsistent_total.png": {
+    "truth": "tampered",
+    "note": "Pixel-level edit Mathematics 85->95 in same font; stated total (382) now wrong"
+  },
+  "T04_name_replaced_other_font.png": {
+    "truth": "tampered",
+    "note": "Candidate name replaced using a different font/weight"
+  },
+  "T05_pasted_seal_region.png": {
+    "truth": "tampered",
+    "note": "Official seal cloned to a second location (copy-move)"
+  },
+  "T06a_text_layer_rewritten.pdf": {
+    "truth": "tampered",
+    "note": "Grade text edited in the content stream, file fully re-saved (no revisions)"
+  },
+  "T06b_text_layer_incremental.pdf": {
+    "truth": "tampered",
+    "note": "Grade text changed via appended incremental update"
+  },
+  "T07_impossible_dates.pdf": {
+    "truth": "tampered",
+    "note": "Expiry (2023) precedes issue (2028)"
+  },
+  "T07b_issue_before_birth.pdf": {
+    "truth": "tampered",
+    "note": "Issue date changed to 2001 (before DOB 2006) by raw byte substitution"
+  },
+  "T08a_percentage_edit_laundered.jpg": {
+    "truth": "tampered",
+    "note": "Percentage edited 76.40->86.40, then resized and JPEG re-saved twice (laundering); percentage inconsistent with marks"
+  },
+  "T08b_consistent_edit_laundered.jpg": {
+    "truth": "tampered",
+    "note": "All marks changed coherently, then laundered through resize + JPEG: arithmetic consistent"
+  },
+  "T09_sejda_producer.pdf": {
+    "truth": "tampered",
+    "note": "Genuine-looking content but Producer is an online PDF editor (weak signal)"
+  },
+  "T10_docx_tracked_changes.docx": {
+    "truth": "tampered",
+    "note": "Pending tracked insertion in the name"
+  },
+  "T11_embedded_javascript.pdf": {
+    "truth": "genuine",
+    "note": "Otherwise-genuine certificate carrying a benign JS OpenAction (real forms do this)"
+  },
+  "T12_fake_doi.pdf": {
+    "truth": "tampered",
+    "note": "DOI does not exist"
+  },
+  "T13_doi_title_mismatch.pdf": {
+    "truth": "tampered",
+    "note": "Real DOI attached to an unrelated title"
+  },
+  "G12_paper_doi_trailing_period.pdf": {
+    "truth": "genuine",
+    "note": "Real DOI followed by sentence period"
+  },
+  "R01_ref_same_content_resaved.pdf": {
+    "truth": "genuine",
+    "note": "Same document re-exported with different metadata: NOT an independent reference"
+  },
+  "R02_ref_same_type_other_holder.pdf": {
+    "truth": "genuine",
+    "note": "Same-type certificate of a different holder"
+  },
+  "R03_ref_fee_receipt.pdf": {
+    "truth": "genuine",
+    "note": "Different doc type (fee receipt) for reference-mismatch test"
+  },
+  "X01_corrupted_truncated.pdf": {
+    "truth": "invalid",
+    "note": "PDF truncated to one third"
+  },
+  "X02_corrupted_garbage.png": {
+    "truth": "invalid",
+    "note": "Valid PNG header then random bytes"
+  },
+  "X03_renamed_text.pdf": {
+    "truth": "invalid",
+    "note": "txt content with .pdf extension"
+  },
+  "X04_plain.txt": {
+    "truth": "invalid",
+    "note": "Unsupported extension"
+  },
+  "X05_empty.pdf": {
+    "truth": "invalid",
+    "note": "Zero byte file"
+  },
+  "X06_corrupt.docx": {
+    "truth": "invalid",
+    "note": "Zip magic then garbage"
+  },
+  "X07_exe_as_png.png": {
+    "truth": "invalid",
+    "note": "PE header with .png extension"
+  },
+  "X08_blank_page.png": {
+    "truth": "genuine",
+    "note": "Completely blank page (nothing to analyse)"
+  },
+  "X09_photo_no_text.jpg": {
+    "truth": "genuine",
+    "note": "Random-noise 'photo' without text"
+  }
+}

@@ -6,6 +6,7 @@ __pycache__/
 .Python
 env/
 venv/
+.venv/
 ENV/
 build/
 develop-eggs/
@@ -31,9 +32,15 @@ htmlcov/
 
 # Environment & Keys
 .env
+.env.*
+!.env.example
 *.pem
 *.key
 *.priv
+*.p12
+*.pfx
+*.crt
+*.cer
 local_signing_key.pem
 passport_key.pem
 # Database & Registry
@@ -42,6 +49,9 @@ passport_key.pem
 template_registry.sqlite3
 dna_registry.sqlite3
 temp_uploads/
+*.tmp
+*.log
+audit/scratch/
 
 # IDE & OS
 .idea/

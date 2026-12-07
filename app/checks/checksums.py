@@ -106,6 +106,22 @@ def validate_gstin(gstin_str: str) -> bool:
     return clean[-1] == expected_char
 
 
+from app.core.enrichment import is_reliable, token_reliability  # noqa: E402
+
+# A 12-digit number is only treated as a Verhoeff-protected identifier (Aadhaar-style) when it is printed in
+# 4-4-4 groups, or when its label explicitly indicates an Aadhaar / UID number. Generic 12-digit numbers
+# (student IDs, enrollment numbers, phone numbers, invoice/transaction numbers) are NOT checksum-protected
+# and must never trigger HIGH findings.
+_RE_GROUPED_12 = re.compile(r"(?<!\d)(\d{4})[ -](\d{4})[ -](\d{4})(?!\d)")
+_RE_PLAIN_12 = re.compile(r"(?<!\d)(\d{12})(?!\d)")
+_AADHAAR_LABEL = re.compile(r"(aadhaar|aadhar|uidai|\buid\b|आधार)", re.IGNORECASE)
+_GENERIC_ID_LABEL = re.compile(r"(enrol+ment|registration\s+id|reg\.?\s+id|student\s+id|employee\s+id|\bid\s*(?:no|number)|\bid\s*:)", re.IGNORECASE)
+_NOT_ID_LABEL = re.compile(
+    r"(invoice|receipt|order|phone|mobile|tel\b|contact|account|a/c|txn|transaction|utr|ref|cheque|barcode)",
+    re.IGNORECASE)
+_RE_GSTIN = re.compile(r"\b[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}\b")
+
+
 class ChecksumForensicsCheck(BaseCheck):
     """Forensic check validating mathematical checksums embedded in document identifiers."""
 
@@ -114,58 +130,83 @@ class ChecksumForensicsCheck(BaseCheck):
     category = "integrity"
     weight = 1.5
     applies_to = ["*"]
+    priority = 40
+
+    def _candidate_ids(self, text: str) -> list[str]:
+        found: list[str] = []
+        for line in text.splitlines():
+            # 1. Any 12-digit number formatted as 4-4-4 (Aadhaar standard format)
+            for m in _RE_GROUPED_12.finditer(line):
+                found.append("".join(m.groups()))
+            # 2. Plain 12-digit number ONLY if explicitly labeled as Aadhaar/UID
+            if _AADHAAR_LABEL.search(line) and not _NOT_ID_LABEL.search(line):
+                for m in _RE_PLAIN_12.finditer(line):
+                    if m.group(1) not in found:
+                        found.append(m.group(1))
+        return [c for c in found if c[0] not in "01" and len(set(c)) > 1]
+
+    def _generic_long_numbers(self, text: str, excluded: list[str]) -> list[str]:
+        """Find other long numbers (enrollment, student ID, registration) to report as INFO at most."""
+        others: list[str] = []
+        for line in text.splitlines():
+            if _GENERIC_ID_LABEL.search(line) and not _AADHAAR_LABEL.search(line) and not _NOT_ID_LABEL.search(line):
+                for m in _RE_PLAIN_12.finditer(line):
+                    num = m.group(1)
+                    if num not in excluded and num not in others:
+                        others.append(num)
+        return others
 
     def run(self, bundle: DocumentBundle, context: dict[str, Any]) -> list[Finding]:
         findings: list[Finding] = []
         full_text = bundle.full_text
+        evaluated = context.setdefault("consistency_evaluated", [])
 
-        # 1. Look for 12-digit identification numbers (Verhoeff)
-        twelve_digits = re.findall(r"\b\d{4}[\s-]?\d{4}[\s-]?\d{4}\b", full_text)
-        for raw_num in twelve_digits:
-            clean = re.sub(r"\D", "", raw_num)
-            if len(clean) == 12:
-                if not validate_verhoeff(clean):
-                    findings.append(
-                        self.create_finding(
-                            f"verhoeff_fail_{clean[-4:]}",
-                            "Verhoeff Checksum Validation Failed",
-                            Severity.HIGH,
-                            f"12-digit identifier ending in '{clean[-4:]}' failed the mathematical Verhoeff "
-                            "checksum test. This is an invalid, fabricated, or mistyped identifier.",
-                            metadata={"last_four": clean[-4:]}
-                        )
-                    )
-                else:
-                    findings.append(
-                        self.create_finding(
-                            f"verhoeff_pass_{clean[-4:]}",
-                            "Verhoeff Checksum Validated",
-                            Severity.INFO,
-                            f"12-digit identifier ending in '{clean[-4:]}' satisfies the Verhoeff checksum algorithm.",
-                            metadata={"last_four": clean[-4:]}
-                        )
-                    )
-
-        # 2. Look for 15-character GSTINs
-        gstins = re.findall(r"\b[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}\b", full_text)
-        for gstin in gstins:
-            if not validate_gstin(gstin):
-                findings.append(
-                    self.create_finding(
-                        f"gstin_fail_{gstin[:2]}",
-                        "GSTIN Checksum Validation Failed",
-                        Severity.HIGH,
-                        f"GST identification number '{gstin}' failed standard modulo-36 check digit validation.",
-                    )
-                )
+        candidate_ids = self._candidate_ids(full_text)
+        for clean in candidate_ids:
+            rel = token_reliability(bundle, [clean[:4], clean[4:8], clean[8:]]) if bundle.text_is_ocr else None
+            if not validate_verhoeff(clean):
+                reliable = is_reliable(rel)
+                findings.append(self.create_finding(
+                    f"verhoeff_fail_{clean[-4:]}", "Verhoeff Checksum Validation Failed",
+                    Severity.HIGH if reliable else Severity.MEDIUM,
+                    f"12-digit identifier ending in '{clean[-4:]}' failed the mathematical Verhoeff checksum "
+                    "test. This indicates a mistyped, altered or fabricated identifier."
+                    + ("" if reliable else " (Read by OCR with low confidence - may be a misread digit; verify manually.)"),
+                    metadata={"last_four": clean[-4:], "ocr_confidence": rel},
+                ))
             else:
-                findings.append(
-                    self.create_finding(
-                        f"gstin_pass_{gstin[:2]}",
-                        "GSTIN Checksum Validated",
-                        Severity.INFO,
-                        f"GSTIN '{gstin}' passed modulo-36 checksum verification.",
-                    )
-                )
+                if "checksum" not in evaluated:
+                    evaluated.append("checksum")
+                findings.append(self.create_finding(
+                    f"verhoeff_pass_{clean[-4:]}", "Verhoeff Checksum Validated", Severity.INFO,
+                    f"12-digit identifier ending in '{clean[-4:]}' satisfies the Verhoeff checksum algorithm. "
+                    "(This only shows the number is well-formed, not that it was issued to this person.)",
+                    metadata={"last_four": clean[-4:], "evaluated": True},
+                ))
 
+        # Report non-Aadhaar long identifiers as INFO at most without Verhoeff failure
+        for other_num in self._generic_long_numbers(full_text, candidate_ids):
+            findings.append(self.create_finding(
+                f"identifier_detected_{other_num[-4:]}", "Document Identifier Detected", Severity.INFO,
+                f"12-digit identifier ending in '{other_num[-4:]}' detected (non-checksum identifier).",
+                metadata={"last_four": other_num[-4:], "evaluated": True},
+            ))
+
+        for gstin in sorted(set(_RE_GSTIN.findall(full_text))):
+            rel = token_reliability(bundle, [gstin]) if bundle.text_is_ocr else None
+            if not validate_gstin(gstin):
+                reliable = is_reliable(rel)
+                findings.append(self.create_finding(
+                    f"gstin_fail_{gstin[:2]}", "GSTIN Checksum Validation Failed",
+                    Severity.HIGH if reliable else Severity.MEDIUM,
+                    f"GST identification number '{gstin}' failed standard modulo-36 check digit validation.",
+                ))
+            else:
+                if "checksum" not in evaluated:
+                    evaluated.append("checksum")
+                findings.append(self.create_finding(
+                    f"gstin_pass_{gstin[:2]}", "GSTIN Checksum Validated", Severity.INFO,
+                    f"GSTIN '{gstin}' passed modulo-36 checksum verification.",
+                    metadata={"evaluated": True},
+                ))
         return findings

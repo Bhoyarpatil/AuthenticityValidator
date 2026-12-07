@@ -40,7 +40,8 @@ class CheckRegistry:
     def get_checks_for_extension(self, extension: str) -> list[BaseCheck]:
         """Return all registered checks applicable to the specified file extension."""
         self.discover_checks()
-        return [c for c in self._checks.values() if c.can_handle(extension)]
+        selected = [c for c in self._checks.values() if c.can_handle(extension)]
+        return sorted(selected, key=lambda c: (c.priority, c.id))
 
     def get_all_checks(self) -> list[BaseCheck]:
         """Return all registered checks."""

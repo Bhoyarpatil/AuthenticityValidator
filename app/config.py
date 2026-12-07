@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     # Cryptography & Passport (C4)
     PASSPORT_SIGNING_KEY_PATH: str | None = None
     PASSPORT_PUBLIC_KEY_PATH: str | None = None
+    TRUSTED_CA_CERT_DIR: str | None = None  # folder of trusted root certificates for PDF signature trust (L2)
     AUTO_GENERATE_LOCAL_KEY: bool = True
     LOCAL_KEY_PATH: str = "local_signing_key.pem"
 

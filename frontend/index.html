@@ -283,6 +283,29 @@
             margin: 0 auto 12px;
         }
 
+        .alert-error {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid var(--high);
+            color: #fca5a5;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-top: 14px;
+            font-size: 0.88rem;
+            display: none;
+        }
+
+        .breakdown-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+            margin-top: 10px;
+        }
+
+        .breakdown-table td {
+            padding: 6px 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
         @keyframes spin {
             0% {
                 transform: rotate(0deg);
@@ -325,7 +348,7 @@
 
                 <h3 style="font-size: 0.9rem; margin-top: 16px; margin-bottom: 8px; color: var(--text-muted);">Optional
                     Genuine Reference (R4)</h3>
-                <div class="dropzone" style="padding: 16px;" onclick="document.getElementById('ref-input').click()">
+                <div class="dropzone" id="ref-dropzone" style="padding: 16px;" onclick="document.getElementById('ref-input').click()">
                     <p style="font-size: 0.8rem;">Attach genuine reference sample (Optional)</p>
                     <div class="file-selected" id="ref-name-label"></div>
                 </div>
@@ -333,6 +356,7 @@
                     onchange="handleFileSelect(this, 'ref-name-label')">
 
                 <button class="btn" id="verify-btn" onclick="submitVerification()">Verify Authenticity</button>
+                <div id="upload-error-box" class="alert-error"></div>
             </div>
 
             <!-- Evidence Passport Verification Card -->
@@ -342,7 +366,7 @@
                     Verify the authenticity and untampered status of any prior verification report using its Ed25519
                     cryptographic signature.
                 </p>
-                <div class="dropzone" style="padding: 20px;"
+                <div class="dropzone" id="passport-dropzone" style="padding: 20px;"
                     onclick="document.getElementById('passport-input').click()">
                     <p style="font-size: 0.85rem;">Upload Report JSON with Evidence Passport</p>
                     <div class="file-selected" id="passport-file-label"></div>
@@ -376,7 +400,7 @@
                         <div style="font-size: 0.8rem; color: var(--text-muted);">CONFIDENCE</div>
                         <div id="confidence-value" style="font-size: 1.8rem; font-weight: 800; color: var(--accent);">
                             95%</div>
-                        <button class="btn" style="width: auto; padding: 8px 16px; margin-top: 8px; font-size: 0.8rem;"
+                        <button class="btn" id="download-pdf-btn" style="width: auto; padding: 8px 16px; margin-top: 8px; font-size: 0.8rem;"
                             onclick="downloadPdfReport()">Download PDF Report</button>
                     </div>
                 </div>
@@ -399,6 +423,21 @@
                     </div>
                     <div id="trust-reason" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 6px;"></div>
                 </div>
+            </div>
+
+            <!-- Score Breakdown Card -->
+            <div class="card" style="margin-bottom: 24px;" id="breakdown-card">
+                <h2>Score Breakdown & Evidence Strength</h2>
+                <p id="breakdown-meaning" style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 10px;"></p>
+                <table class="breakdown-table">
+                    <tbody id="breakdown-tbody"></tbody>
+                </table>
+            </div>
+
+            <!-- Reference Comparison Card -->
+            <div class="card" style="margin-bottom: 24px;" id="reference-card" style="display: none;">
+                <h2>Reference Document Comparison (R4)</h2>
+                <div id="reference-details" style="font-size: 0.88rem; line-height: 1.5;"></div>
             </div>
 
             <!-- Granular Findings Table -->
@@ -435,17 +474,32 @@
     <script>
         let latestResult = null;
 
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
         function handleFileSelect(input, labelId) {
             if (input.files && input.files[0]) {
                 document.getElementById(labelId).innerText = input.files[0].name;
+                document.getElementById('upload-error-box').style.display = 'none';
             }
         }
 
         async function submitVerification() {
             const fileInput = document.getElementById('file-input');
             const refInput = document.getElementById('ref-input');
+            const errBox = document.getElementById('upload-error-box');
+            errBox.style.display = 'none';
+
             if (!fileInput.files[0]) {
-                alert('Please select a document file to verify.');
+                errBox.innerText = 'Please select a document file to verify.';
+                errBox.style.display = 'block';
                 return;
             }
 
@@ -466,15 +520,23 @@
                 });
 
                 if (!response.ok) {
-                    const err = await response.json();
-                    alert(`Verification Error: ${err.detail || 'Failed to process document'}`);
+                    let errMsg = 'Failed to process document';
+                    try {
+                        const err = await response.json();
+                        errMsg = err.detail || errMsg;
+                    } catch (e) {
+                        errMsg = `Error ${response.status}: ${response.statusText}`;
+                    }
+                    errBox.innerText = `Verification Error: ${errMsg}`;
+                    errBox.style.display = 'block';
                     return;
                 }
 
                 latestResult = await response.json();
                 renderResults(latestResult);
             } catch (err) {
-                alert(`Network error: ${err.message}`);
+                errBox.innerText = `Network error: ${err.message}`;
+                errBox.style.display = 'block';
             } finally {
                 document.getElementById('loader').style.display = 'none';
                 document.getElementById('verify-btn').disabled = false;
@@ -487,7 +549,12 @@
             // Risk badge
             const badge = document.getElementById('risk-badge');
             badge.className = `badge badge-${res.risk_level}`;
-            badge.innerText = `${res.risk_level} RISK`;
+            if (res.analysis_limitation === 'LIMITED_ANALYSIS') {
+                badge.className = `badge badge-MEDIUM`;
+                badge.innerText = `${res.risk_level} RISK (LIMITED ANALYSIS)`;
+            } else {
+                badge.innerText = `${res.risk_level} RISK`;
+            }
 
             document.getElementById('result-explanation').innerText = res.explanation;
             document.getElementById('confidence-value').innerText = `${Math.round(res.confidence * 100)}%`;
@@ -503,7 +570,46 @@
                     el.classList.remove('active');
                 }
             });
-            document.getElementById('trust-reason').innerHTML = `<strong>${res.highest_trust_achieved_reason}</strong><br/>${res.why_not_higher_reason}`;
+            document.getElementById('trust-reason').innerHTML = `<strong>${escapeHtml(res.highest_trust_achieved_reason)}</strong><br/>${escapeHtml(res.why_not_higher_reason)}`;
+
+            // Score breakdown
+            const breakdownCard = document.getElementById('breakdown-card');
+            const breakdownTbody = document.getElementById('breakdown-tbody');
+            if (res.score_breakdown && res.score_breakdown.components) {
+                breakdownCard.style.display = 'block';
+                document.getElementById('breakdown-meaning').innerText = res.score_breakdown.meaning || '';
+                breakdownTbody.innerHTML = '';
+                res.score_breakdown.components.forEach(c => {
+                    const tr = document.createElement('tr');
+                    const pts = c.points > 0 ? `+${c.points}` : `${c.points}`;
+                    tr.innerHTML = `
+                        <td style="color: var(--text-main); font-weight: 500;">${escapeHtml(c.signal)}</td>
+                        <td style="color: var(--text-muted); font-size: 0.8rem;">${escapeHtml(c.detail || '')}</td>
+                        <td style="text-align: right; font-weight: 700; color: ${c.points >= 0 ? 'var(--low)' : 'var(--high)'};">${pts} pts</td>
+                    `;
+                    breakdownTbody.appendChild(tr);
+                });
+            } else {
+                breakdownCard.style.display = 'none';
+            }
+
+            // Reference Comparison
+            const refCard = document.getElementById('reference-card');
+            const refDetails = document.getElementById('reference-details');
+            if (res.reference_comparison && res.reference_comparison.performed) {
+                refCard.style.display = 'block';
+                const rc = res.reference_comparison;
+                refDetails.innerHTML = `
+                    <div style="margin-bottom: 8px;"><strong>Status:</strong> ${escapeHtml(rc.status)}</div>
+                    <div style="margin-bottom: 8px;"><strong>Summary:</strong> ${escapeHtml(rc.summary)}</div>
+                    <div style="color: var(--text-muted); font-size: 0.82rem;">
+                        Document Type: <code>${escapeHtml(rc.document_type || 'unknown')}</code> &bull; 
+                        Reference Type: <code>${escapeHtml(rc.reference_type || 'unknown')}</code>
+                    </div>
+                `;
+            } else {
+                refCard.style.display = 'none';
+            }
 
             // Findings
             const tbody = document.getElementById('findings-tbody');
@@ -512,10 +618,10 @@
                 res.findings.forEach(f => {
                     const tr = document.createElement('tr');
                     tr.innerHTML = `
-                        <td><span class="badge badge-${f.severity}">${f.severity}</span></td>
-                        <td><strong>${f.title}</strong><br/><span style="color: var(--text-muted); font-size: 0.8rem;">${f.evidence}</span></td>
-                        <td style="color: var(--text-muted);">${f.source}</td>
-                        <td style="color: var(--text-muted);">${f.page || 'All'}</td>
+                        <td><span class="badge badge-${escapeHtml(f.severity)}">${escapeHtml(f.severity)}</span></td>
+                        <td><strong>${escapeHtml(f.title)}</strong><br/><span style="color: var(--text-muted); font-size: 0.8rem;">${escapeHtml(f.evidence)}</span></td>
+                        <td style="color: var(--text-muted);">${escapeHtml(f.source)}</td>
+                        <td style="color: var(--text-muted);">${escapeHtml(f.page || 'All')}</td>
                     `;
                     tbody.appendChild(tr);
                 });
@@ -527,10 +633,11 @@
             const boosterList = document.getElementById('boosters-list');
             boosterList.innerHTML = '';
             if (res.confidence_boosters && res.confidence_boosters.length > 0) {
+                document.getElementById('boosters-card').style.display = 'block';
                 res.confidence_boosters.forEach(b => {
                     const item = document.createElement('div');
                     item.style = 'padding: 10px 14px; background: rgba(15, 23, 42, 0.4); border: 1px solid var(--border); border-radius: 8px; font-size: 0.85rem;';
-                    item.innerHTML = `<strong>Target Level ${b.target_trust_level}:</strong> ${b.recommendation} <br/><span style="color: var(--accent); font-size: 0.8rem;">Benefit: ${b.benefit}</span>`;
+                    item.innerHTML = `<strong>Target Level ${escapeHtml(b.target_trust_level)}:</strong> ${escapeHtml(b.recommendation)} <br/><span style="color: var(--accent); font-size: 0.8rem;">Benefit: ${escapeHtml(b.benefit)}</span>`;
                     boosterList.appendChild(item);
                 });
             } else {
@@ -541,33 +648,31 @@
             const passEl = document.getElementById('passport-details');
             if (res.passport) {
                 passEl.innerHTML = `
-                    <div><strong>DOCUMENT SHA-256:</strong> ${res.passport.document_sha256}</div>
-                    <div><strong>REPORT SHA-256:</strong> ${res.passport.report_sha256}</div>
-                    <div><strong>ED25519 SIGNATURE:</strong> ${res.passport.signature_ed25519}</div>
-                    <div><strong>PUBLIC KEY:</strong> ${res.passport.public_key_hex}</div>
-                    <div><strong>TIMESTAMP:</strong> ${res.passport.signed_at}</div>
+                    <div><strong>DOCUMENT SHA-256:</strong> ${escapeHtml(res.passport.document_sha256)}</div>
+                    <div><strong>REPORT SHA-256:</strong> ${escapeHtml(res.passport.report_sha256)}</div>
+                    <div><strong>ED25519 SIGNATURE:</strong> ${escapeHtml(res.passport.signature_ed25519)}</div>
+                    <div><strong>PUBLIC KEY:</strong> ${escapeHtml(res.passport.public_key_hex)}</div>
+                    <div><strong>TIMESTAMP:</strong> ${escapeHtml(res.passport.signed_at)}</div>
                 `;
             }
         }
 
         async function downloadPdfReport() {
-            const fileInput = document.getElementById('file-input');
-            const refInput = document.getElementById('ref-input');
-            if (!fileInput.files[0]) return;
-
-            const formData = new FormData();
-            formData.append('file', fileInput.files[0]);
-            formData.append('output_format', 'pdf');
-            if (refInput.files[0]) {
-                formData.append('reference_file', refInput.files[0]);
+            if (!latestResult) return;
+            const res = await fetch('/v1/report/pdf', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(latestResult)
+            });
+            if (!res.ok) {
+                alert('Failed to generate PDF report.');
+                return;
             }
-
-            const res = await fetch('/v1/verify', { method: 'POST', body: formData });
             const blob = await res.blob();
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `Verification_Report_${latestResult ? latestResult.verification_id : 'document'}.pdf`;
+            a.download = `Verification_Report_${latestResult.verification_id}.pdf`;
             document.body.appendChild(a);
             a.click();
             a.remove();
@@ -596,12 +701,12 @@
 
                 const res = await response.json();
                 if (res.valid) {
-                    document.getElementById('passport-result').innerHTML = `<span style="color: var(--low); font-weight: 700;">&check; VALID REPORT:</span> ${res.reason}`;
+                    document.getElementById('passport-result').innerHTML = `<span style="color: var(--low); font-weight: 700;">&check; VALID REPORT:</span> ${escapeHtml(res.reason)}`;
                 } else {
-                    document.getElementById('passport-result').innerHTML = `<span style="color: var(--high); font-weight: 700;">&cross; TAMPER DETECTED:</span> ${res.reason}`;
+                    document.getElementById('passport-result').innerHTML = `<span style="color: var(--high); font-weight: 700;">&cross; TAMPER DETECTED:</span> ${escapeHtml(res.reason)}`;
                 }
             } catch (err) {
-                document.getElementById('passport-result').innerHTML = `<span style="color: var(--high);">Error parsing JSON: ${err.message}</span>`;
+                document.getElementById('passport-result').innerHTML = `<span style="color: var(--high);">Error parsing JSON: ${escapeHtml(err.message)}</span>`;
             }
         }
     </script>

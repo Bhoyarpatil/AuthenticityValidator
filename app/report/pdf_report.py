@@ -82,12 +82,16 @@ def generate_pdf_report(result: VerificationResult) -> bytes:
         RiskLevel.UNVERIFIABLE: colors.HexColor("#6b7280"),
     }
     badge_bg = risk_colors.get(result.risk_level, colors.HexColor("#6b7280"))
+    risk_display = result.risk_level.value
+    if result.analysis_limitation == "LIMITED_ANALYSIS":
+        risk_display += " (LIMITED ANALYSIS)"
+        badge_bg = colors.HexColor("#ca8a04")  # Ochre / amber warning color
 
     summary_data = [
         [
-            Paragraph(f"<b>RISK LEVEL:</b> {result.risk_level.value}", ParagraphStyle("W1", parent=body_style, textColor=colors.white, fontName="Helvetica-Bold", fontSize=12)),
-            Paragraph(f"<b>TRUST LADDER:</b> Level {result.trust_level.value}", ParagraphStyle("W2", parent=body_style, textColor=colors.white, fontName="Helvetica-Bold", fontSize=12)),
-            Paragraph(f"<b>CONFIDENCE:</b> {result.confidence * 100:.0f}%", ParagraphStyle("W3", parent=body_style, textColor=colors.white, fontName="Helvetica-Bold", fontSize=12)),
+            Paragraph(f"<b>RISK LEVEL:</b> {risk_display}", ParagraphStyle("W1", parent=body_style, textColor=colors.white, fontName="Helvetica-Bold", fontSize=11)),
+            Paragraph(f"<b>TRUST LADDER:</b> Level {result.trust_level.value}", ParagraphStyle("W2", parent=body_style, textColor=colors.white, fontName="Helvetica-Bold", fontSize=11)),
+            Paragraph(f"<b>CONFIDENCE:</b> {result.confidence * 100:.0f}%", ParagraphStyle("W3", parent=body_style, textColor=colors.white, fontName="Helvetica-Bold", fontSize=11)),
         ]
     ]
     summary_table = Table(summary_data, colWidths=[175, 175, 180])
@@ -106,7 +110,12 @@ def generate_pdf_report(result: VerificationResult) -> bytes:
 
     # Explanation paragraph
     story.append(Paragraph(f"<b>Assessment:</b> {result.explanation}", body_style))
+    if result.analysis_limitation == "LIMITED_ANALYSIS":
+        story.append(Paragraph(
+            f"<b>Limited analysis:</b> {result.limitation_reason or 'Forensic evidence was limited for this file.'} "
+            "Low risk does not mean genuine. It means no tampering signal was found.", body_style))
     story.append(Paragraph(f"<b>Trust Justification:</b> {result.highest_trust_achieved_reason}", body_style))
+    story.append(Paragraph(f"<b>Why Not Higher:</b> {result.why_not_higher_reason}", body_style))
     story.append(Spacer(1, 10))
 
     # 3. Document Metadata Table
@@ -133,15 +142,37 @@ def generate_pdf_report(result: VerificationResult) -> bytes:
     story.append(meta_table)
     story.append(Spacer(1, 12))
 
-    # 4. Granular Findings Table
+    # 4. Score Breakdown (if available)
+    if result.score_breakdown and result.score_breakdown.components:
+        story.append(Paragraph("Score Breakdown & Evidence Strength", section_style))
+        story.append(Paragraph(f"<i>{result.score_breakdown.meaning}</i>", body_style))
+        story.append(Spacer(1, 4))
+        breakdown_rows = [
+            [Paragraph("<b>Signal / Component</b>", body_style), Paragraph("<b>Detail</b>", body_style), Paragraph("<b>Points</b>", body_style)]
+        ]
+        for c in result.score_breakdown.components:
+            pts_str = f"+{c.points}" if c.points > 0 else f"{c.points}"
+            breakdown_rows.append([
+                Paragraph(c.signal, body_style),
+                Paragraph(c.detail or "", body_style),
+                Paragraph(f"<b>{pts_str} pts</b>", body_style),
+            ])
+        b_table = Table(breakdown_rows, colWidths=[200, 260, 70])
+        b_table.setStyle(
+            TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e2e8f0")),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("TOPPADDING", (0, 0), (-1, -1), 3),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+            ])
+        )
+        story.append(b_table)
+        story.append(Spacer(1, 12))
+
+    # 5. Granular Findings Table
     story.append(Paragraph(f"Forensic Findings ({len(result.findings)})", section_style))
     if result.findings:
-        {
-            "HIGH": colors.HexColor("#fee2e2"),
-            "MEDIUM": colors.HexColor("#fef3c7"),
-            "LOW": colors.HexColor("#ecfdf5"),
-            "INFO": colors.HexColor("#f1f5f9"),
-        }
         findings_rows = [
             [
                 Paragraph("<b>Severity</b>", body_style),
@@ -150,7 +181,7 @@ def generate_pdf_report(result: VerificationResult) -> bytes:
                 Paragraph("<b>Page</b>", body_style),
             ]
         ]
-        for f in result.findings[:15]:  # Limit top 15 for PDF layout
+        for f in result.findings[:25]:
             findings_rows.append([
                 Paragraph(f"<b>{f.severity.value}</b>", ParagraphStyle("Sev", parent=body_style, textColor=colors.HexColor("#0f172a"))),
                 Paragraph(f"<b>{f.title}</b><br/>{f.evidence}", body_style),
@@ -173,7 +204,7 @@ def generate_pdf_report(result: VerificationResult) -> bytes:
 
     story.append(Spacer(1, 12))
 
-    # 5. Confidence Boosters (C2)
+    # 6. Confidence Boosters (C2)
     if result.confidence_boosters:
         story.append(Paragraph("Confidence Boosters (Steps to Elevate Trust)", section_style))
         booster_rows = [
@@ -198,7 +229,7 @@ def generate_pdf_report(result: VerificationResult) -> bytes:
         story.append(b_table)
         story.append(Spacer(1, 12))
 
-    # 6. Evidence Passport Cryptographic Attestation (C4)
+    # 7. Evidence Passport Cryptographic Attestation (C4)
     if result.passport:
         story.append(Paragraph("Evidence Passport Cryptographic Attestation", section_style))
         pass_data = [

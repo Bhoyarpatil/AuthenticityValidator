@@ -16,6 +16,9 @@ class Page:
     ocr_text: str = "" # extracted OCR text (if executed)
     image: Image.Image | None = None  # rendered page image for visual forensics
     metadata: dict[str, Any] = field(default_factory=dict)
+    ocr_words: list[dict[str, Any]] = field(default_factory=list)  # word boxes from OCR (text, conf, box)
+    ocr_attempted: bool = False
+    ocr_error: str | None = None
 
     @property
     def combined_text(self) -> str:
@@ -37,9 +40,16 @@ class DocumentBundle:
     raw_bytes: bytes
     sha256: str
     file_size_bytes: int
-    temp_path: Path
+    temp_path: Path | None = None  # Uploads are processed in memory; kept only for API compatibility
     pages: list[Page] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def text_is_ocr(self) -> bool:
+        """True when the readable text exists only because OCR produced it (digits may be misread)."""
+        has_native = any(p.text.strip() for p in self.pages)
+        has_ocr = any(p.ocr_text.strip() for p in self.pages)
+        return has_ocr and not has_native
 
     @property
     def full_text(self) -> str:

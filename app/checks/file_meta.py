@@ -117,6 +117,31 @@ class FileMetadataCheck(BaseCheck):
                             "This indicates manual tampering or timestamp spoofing.",
                         )
                     )
+            # 3. PDF trailer /ID divergence - INFORMATIONAL ONLY.
+            # Decision: QPDF, Ghostscript, pdftk and Acrobat all regenerate ID[1] on an ordinary save, so a
+            # differing pair describes a large share of legitimate PDFs. It is reported for transparency but never
+            # raises risk by itself (verified in the Phase 2 false-positive audit).
+            try:
+                import pikepdf
+                with pikepdf.Pdf.open(io.BytesIO(bundle.raw_bytes)) as pdf:
+                    trailer = pdf.trailer
+                    if "/ID" in trailer and len(trailer["/ID"]) >= 2:
+                        id_orig = bytes(trailer["/ID"][0])
+                        id_mod = bytes(trailer["/ID"][1])
+                        if id_orig != id_mod:
+                            findings.append(
+                                self.create_finding(
+                                    "pdf_trailer_id_mismatch",
+                                    "PDF Was Re-saved After First Creation (Informational)",
+                                    Severity.INFO,
+                                    "The PDF trailer's two file identifiers differ, which means the file was written "
+                                    "again after it was first created. This is normal for many legitimate tools and "
+                                    "is NOT evidence of tampering by itself.",
+                                    metadata={"id_orig": id_orig.hex(), "id_mod": id_mod.hex()},
+                                )
+                            )
+            except Exception:
+                pass
         except Exception as exc:
             findings.append(
                 self.create_finding(

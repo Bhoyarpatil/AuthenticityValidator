@@ -1,37 +1,16 @@
 """Health and system capabilities endpoint (P0)."""
-import shutil
-import subprocess
-
 from fastapi import APIRouter
 
 from app.config import settings
+from app.core.ocr import tesseract_info
 from app.models.schemas import HealthResponse
 
 router = APIRouter(prefix="/v1", tags=["Health"])
 
 
 def check_tesseract() -> tuple[bool, list[str]]:
-    """Detect if Tesseract OCR is available on the host and list installed languages."""
-    cmd = settings.TESSERACT_CMD or shutil.which("tesseract")
-    if not cmd:
-        return False, []
-
-    try:
-        proc = subprocess.run(
-            [cmd, "--list-langs"],
-            capture_output=True,
-            text=True,
-            timeout=3,
-            check=False
-        )
-        if proc.returncode == 0:
-            lines = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
-            # First line is typically "List of available languages (X):"
-            langs = [lang for lang in lines if not lang.startswith("List of") and not lang.startswith("Found")]
-            return True, langs
-    except Exception:
-        pass
-    return False, []
+    """Detect if Tesseract OCR is available on the host and list installed languages (cached)."""
+    return tesseract_info()
 
 
 @router.get("/health", response_model=HealthResponse)

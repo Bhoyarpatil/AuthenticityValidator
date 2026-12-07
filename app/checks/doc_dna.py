@@ -15,6 +15,7 @@ class DocumentDnaCheck(BaseCheck):
     category = "reference"
     weight = 1.0
     applies_to = ["*"]
+    priority = 85
 
     def run(self, bundle: DocumentBundle, context: dict[str, Any]) -> list[Finding]:
         findings: list[Finding] = []

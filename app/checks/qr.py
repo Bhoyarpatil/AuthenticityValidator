@@ -18,6 +18,7 @@ class QrBarcodeCheck(BaseCheck):
     category = "cryptographic"
     weight = 1.2
     applies_to = [".pdf", ".png", ".jpg", ".jpeg"]
+    priority = 60
 
     def run(self, bundle: DocumentBundle, context: dict[str, Any]) -> list[Finding]:
         findings: list[Finding] = []
@@ -54,26 +55,28 @@ class QrBarcodeCheck(BaseCheck):
                                 "Verification URL Detected in QR",
                                 Severity.INFO,
                                 f"QR code encodes verification URL: {parsed.scheme}://{domain}{parsed.path[:30]}... "
-                                f"(Network connector is {'ENABLED' if settings.ENABLE_QR_ISSUER_CONNECTOR else 'DISABLED by default'}).",
+                                "The QR content was NOT verified with the issuer (issuer verification not performed); "
+                                "a QR code's presence does not raise the trust level.",
                                 page=page.page_number,
-                                metadata={"url": clean_val, "domain": domain}
+                                metadata={"url": clean_val, "domain": domain, "not_performed": True}
                             )
                         )
-                        # Mark QR present
+                        # Mark QR present (informational only: never grants a trust level by itself)
                         context["qr_verification_url"] = clean_val
-                        context["has_verifiable_qr"] = True
+                        context["qr_present"] = True
                     else:
                         findings.append(
                             self.create_finding(
                                 f"qr_payload_p{page.page_number}",
                                 "Embedded QR Data Decoded",
                                 Severity.INFO,
-                                f"QR code contains raw payload: {clean_val[:60]}...",
+                                f"QR code contains raw payload: {clean_val[:60]}... The payload cannot be "
+                                "cryptographically verified, so it does not raise the trust level.",
                                 page=page.page_number,
                                 metadata={"payload": clean_val}
                             )
                         )
-                        context["has_verifiable_qr"] = True
+                        context["qr_present"] = True
 
             if qr_count == 0:
                 findings.append(

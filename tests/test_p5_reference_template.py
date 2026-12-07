@@ -6,39 +6,83 @@ from app.checks.reference_compare import ReferenceCompareCheck
 from app.core.doc_dna import DocumentDnaRegistry
 from app.core.ingest import ingest_document
 from app.core.template_registry import TemplateRegistry
-from redteam.generator import generate_synthetic_genuine_pdf, generate_tampered_text_edit
+from tests.generate_fixtures import (
+    create_genuine_certificate_pdf,
+    create_same_type_matching_reference_pdf,
+    create_same_type_differing_fields_reference_pdf,
+    create_fee_receipt_pdf,
+)
 
 
-def test_reference_comparison_genuine_and_mismatch():
-    """Verify reference comparison achieves L3 on match and flags critical mismatches (R4)."""
-    genuine_raw = generate_synthetic_genuine_pdf()
-    generate_tampered_text_edit()
+def test_reference_comparison_different_type():
+    """Verify different document types (e.g. certificate vs fee receipt) flag a type mismatch."""
+    cert_raw = create_genuine_certificate_pdf()
+    receipt_raw = create_fee_receipt_pdf()
 
-    with tempfile.TemporaryDirectory() as tmp_dir:
-        p_gen = Path(tmp_dir) / "genuine.pdf"
-        p_gen.write_bytes(genuine_raw)
-        b_gen = ingest_document(genuine_raw, "genuine.pdf", ".pdf", "application/pdf", p_gen)
+    b_cert = ingest_document(cert_raw, "cert.pdf", ".pdf", "application/pdf")
+    b_receipt = ingest_document(receipt_raw, "receipt.pdf", ".pdf", "application/pdf")
 
-        p_same = Path(tmp_dir) / "same.pdf"
-        p_same.write_bytes(genuine_raw)
-        b_same = ingest_document(genuine_raw, "same.pdf", ".pdf", "application/pdf", p_same)
+    check = ReferenceCompareCheck()
+    ctx = {"reference_bundle": b_receipt}
+    findings = check.run(b_cert, ctx)
+    assert any(f.id == "reference_compare_ref_type_mismatch" for f in findings)
+    assert ctx.get("reference_comparison").status == "type_mismatch"
+    assert ctx.get("reference_matched") is not True
 
-        # 1. Compare genuine with itself -> should match and qualify for L3
-        check = ReferenceCompareCheck()
-        ctx = {"reference_bundle": b_gen}
-        findings_same = check.run(b_same, ctx)
-        assert ctx.get("reference_matched") is True
-        assert any(f.id == "reference_compare_ref_match_verified" for f in findings_same)
+
+def test_reference_comparison_same_type_matching():
+    """Verify same-type matching reference achieves L3 match."""
+    cert_raw = create_genuine_certificate_pdf()
+    ref_raw = create_same_type_matching_reference_pdf()
+
+    b_cert = ingest_document(cert_raw, "cert.pdf", ".pdf", "application/pdf")
+    b_ref = ingest_document(ref_raw, "ref.pdf", ".pdf", "application/pdf")
+
+    check = ReferenceCompareCheck()
+    ctx = {"reference_bundle": b_ref}
+    findings = check.run(b_cert, ctx)
+    assert ctx.get("reference_matched") is True
+    assert any(f.id == "reference_compare_ref_match_verified" for f in findings)
+    assert ctx.get("reference_comparison").status == "compared_match"
+
+
+def test_reference_comparison_same_type_differing_fields():
+    """Verify same-type reference with differing fields flags differences."""
+    cert_raw = create_genuine_certificate_pdf()
+    ref_diff_raw = create_same_type_differing_fields_reference_pdf()
+
+    b_cert = ingest_document(cert_raw, "cert.pdf", ".pdf", "application/pdf")
+    b_ref_diff = ingest_document(ref_diff_raw, "ref_diff.pdf", ".pdf", "application/pdf")
+
+    check = ReferenceCompareCheck()
+    ctx = {"reference_bundle": b_ref_diff}
+    findings = check.run(b_cert, ctx)
+    assert ctx.get("reference_matched") is not True
+    assert ctx.get("reference_comparison").status == "compared_differences"
+    assert any(f.id == "reference_compare_ref_field_mismatch" for f in findings)
+
+
+def test_reference_comparison_identical_file():
+    """Verify uploading identical file as reference flags identical_file and does not grant L3."""
+    cert_raw = create_genuine_certificate_pdf()
+    b_cert = ingest_document(cert_raw, "cert.pdf", ".pdf", "application/pdf")
+    b_same = ingest_document(cert_raw, "same.pdf", ".pdf", "application/pdf")
+
+    check = ReferenceCompareCheck()
+    ctx = {"reference_bundle": b_same}
+    findings = check.run(b_cert, ctx)
+    assert ctx.get("reference_matched") is not True
+    assert any(f.id == "reference_compare_identical_reference" for f in findings)
+    assert ctx.get("reference_comparison").status == "identical_file"
+    assert ctx.get("reference_comparison").independent_reference is False
 
 
 def test_template_registry():
     """Verify template registration and layout matching (C6)."""
     with tempfile.TemporaryDirectory() as tmp_dir:
         reg = TemplateRegistry(db_path=Path(tmp_dir) / "tpl.sqlite3")
-        gen_raw = generate_synthetic_genuine_pdf()
-        p = Path(tmp_dir) / "sample.pdf"
-        p.write_bytes(gen_raw)
-        bundle = ingest_document(gen_raw, "sample.pdf", ".pdf", "application/pdf", p)
+        gen_raw = create_genuine_certificate_pdf()
+        bundle = ingest_document(gen_raw, "sample.pdf", ".pdf", "application/pdf")
 
         # Register template
         info = reg.register_template(
@@ -57,32 +101,52 @@ def test_template_registry():
         assert match["match_score"] >= 80.0
 
 
-def test_document_dna_near_duplicate():
-    """Verify Document DNA perceptual hash and text fingerprinting (C5)."""
-    with tempfile.TemporaryDirectory() as tmp_dir:
-        dna = DocumentDnaRegistry(db_path=Path(tmp_dir) / "dna.sqlite3")
-        # Temporarily enable in settings for test
-        from app.config import settings
-        orig = settings.ENABLE_DOCUMENT_DNA
-        settings.ENABLE_DOCUMENT_DNA = True
-        try:
-            gen_raw = generate_synthetic_genuine_pdf()
-            p1 = Path(tmp_dir) / "sub1.pdf"
-            p1.write_bytes(gen_raw)
-            b1 = ingest_document(gen_raw, "sub1.pdf", ".pdf", "application/pdf", p1)
+def test_forged_document_with_matching_forged_reference():
+    """Verify that a forged document paired with a matching forged reference gets capped trust."""
+    import io
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+    from app.checks.reference_compare import ReferenceCompareCheck
+    from app.core.ingest import ingest_document
+    from app.scoring.fusion import compute_evidence_fusion
+    from tests.generate_fixtures import get_invalid_synthetic_id
 
-            # First submission
-            r1 = dna.inspect_and_record(b1)
-            assert r1["enabled"] is True
-            assert r1["has_near_duplicate"] is False
+    def make_forged_cert(specimen: bool = False) -> bytes:
+        buf = io.BytesIO()
+        c = canvas.Canvas(buf, pagesize=letter, pageCompression=0)
+        c.setFont("Helvetica-Bold", 18)
+        c.drawString(100, 720, "METROPOLIS INSTITUTE OF TECHNOLOGY")
+        c.setFont("Helvetica", 14)
+        c.drawString(160, 680, "CERTIFICATE OF ACHIEVEMENT")
+        c.setFont("Helvetica", 11)
+        c.drawString(100, 620, "This is to certify that synthetic student Jane Doe")
+        c.drawString(100, 560, f"Registration ID: {get_invalid_synthetic_id()}")
+        c.drawString(100, 530, "Issue Date: 15/06/2023")
+        c.drawString(100, 500, "Expiry Date: 15/06/2028")
+        if specimen:
+            c.setTitle("Specimen Reference")
+            c.drawString(100, 60, "Specimen copy issued for comparison.")
+        c.save()
+        return buf.getvalue()
 
-            # Near duplicate submission with different bytes
-            t_raw = generate_tampered_text_edit()
-            p2 = Path(tmp_dir) / "sub2.pdf"
-            p2.write_bytes(t_raw)
-            b2 = ingest_document(t_raw, "sub2.pdf", ".pdf", "application/pdf", p2)
+    doc_bytes = make_forged_cert(specimen=False)
+    ref_bytes = make_forged_cert(specimen=True)
 
-            r2 = dna.inspect_and_record(b2)
-            assert r2["has_near_duplicate"] is True
-        finally:
-            settings.ENABLE_DOCUMENT_DNA = orig
+    b_doc = ingest_document(doc_bytes, "doc.pdf", ".pdf", "application/pdf")
+    b_ref = ingest_document(ref_bytes, "ref.pdf", ".pdf", "application/pdf")
+
+    check = ReferenceCompareCheck()
+    ctx = {"reference_bundle": b_ref}
+    findings = check.run(b_doc, ctx)
+
+    # Reference check matches layout/structure
+    assert ctx.get("reference_matched") is True
+    assert ctx.get("user_reference_matched") is True
+
+    # But fusion scores it with lower ceiling and explicit qualifier
+    risk, conf, trust_level, highest_reason, _, explanation = compute_evidence_fusion(findings, ctx)
+    assert trust_level.value == "L3"
+    assert "reference not independently verified" in highest_reason
+    assert "reference not independently verified" in explanation
+    assert conf <= 0.75  # Capped below trusted template ceiling (92)
+

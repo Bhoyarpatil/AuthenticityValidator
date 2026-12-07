@@ -14,6 +14,7 @@ class BaseCheck(ABC):
     category: str = "general"
     weight: float = 1.0
     applies_to: list[str] = ["*"]  # Extensions like [".pdf"], or ["*"] for all
+    priority: int = 50  # Lower runs first; reference/template checks run last (need enriched data)
 
     def can_handle(self, extension: str) -> bool:
         """Check if this check applies to the document extension."""
@@ -44,5 +45,6 @@ class BaseCheck(ABC):
             evidence=evidence,
             source=self.name,
             page=page,
+            category=self.category,
             metadata=metadata or {},
         )

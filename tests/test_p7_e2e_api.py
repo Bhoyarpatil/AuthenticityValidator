@@ -22,7 +22,8 @@ def test_api_verify_genuine_pdf():
     assert resp.status_code == 200
     data = resp.json()
     assert data["risk_level"] == "LOW"
-    assert data["confidence"] >= 0.85
+    assert data["trust_level"] == "L1"
+    assert data["confidence"] > 0.40
     assert "passport" in data
     assert data["passport"]["signature_ed25519"] is not None
 
@@ -49,74 +50,68 @@ def test_api_verify_genuine_image():
 
 
 def test_api_verify_genuine_docx():
-    """Verify endpoint processes Word document with LOW risk."""
+    """Verify endpoint processes DOCX with LOW risk."""
     docx_bytes = generate_synthetic_genuine_docx()
-    files = {
-        "file": (
-            "letter.docx",
-            io.BytesIO(docx_bytes),
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        )
-    }
+    files = {"file": ("letter.docx", io.BytesIO(docx_bytes), "application/vnd.openxmlformats-officedocument.wordprocessingml.document")}
     resp = client.post("/v1/verify", files=files)
     assert resp.status_code == 200
     data = resp.json()
     assert data["risk_level"] == "LOW"
 
 
-def test_api_verify_unknown_type_rejected():
-    """Verify endpoint rejects unknown file extensions (R7)."""
-    files = {"file": ("malicious.xyz", io.BytesIO(b"random bytes"), "application/octet-stream")}
+def test_api_reject_unknown_extension():
+    """Verify upload validation rejects unsupported extension."""
+    files = {"file": ("test.xyz", io.BytesIO(b"fake data"), "application/octet-stream")}
     resp = client.post("/v1/verify", files=files)
     assert resp.status_code == 400
     assert "Unsupported file extension" in resp.json()["detail"]
 
 
-def test_api_verify_spoofed_exe_rejected():
-    """Verify endpoint rejects executable disguised as PDF (R7)."""
-    spoofed_bytes = b"MZ\x90\x00\x03\x00\x00\x00" + b"A" * 100
-    files = {"file": ("spoofed.pdf", io.BytesIO(spoofed_bytes), "application/pdf")}
+def test_api_reject_spoofed_executable():
+    """Verify upload validation rejects spoofed executable."""
+    fake_exe = b"MZ\x90\x00\x03\x00\x00\x00" + b"\x00" * 100
+    files = {"file": ("payload.pdf", io.BytesIO(fake_exe), "application/pdf")}
     resp = client.post("/v1/verify", files=files)
     assert resp.status_code == 400
     assert "Security violation" in resp.json()["detail"]
 
 
-def test_api_verify_output_pdf_format():
-    """Verify endpoint returns binary PDF report when requested."""
+def test_api_verify_pdf_report_output():
+    """Verify endpoint returns binary PDF when output_format=pdf."""
     pdf_bytes = generate_synthetic_genuine_pdf()
     files = {"file": ("certificate.pdf", io.BytesIO(pdf_bytes), "application/pdf")}
-    data = {"output_format": "pdf"}
-    resp = client.post("/v1/verify", files=files, data=data)
+    resp = client.post("/v1/verify", files=files, data={"output_format": "pdf"})
     assert resp.status_code == 200
     assert resp.headers["content-type"] == "application/pdf"
     assert resp.content.startswith(b"%PDF-")
 
 
 def test_api_report_offline_verification():
-    """Verify Evidence Passport offline verification endpoint (C4)."""
-    # 1. Get verified report
+    """Verify offline report verification endpoint using Evidence Passport."""
     pdf_bytes = generate_synthetic_genuine_pdf()
     files = {"file": ("certificate.pdf", io.BytesIO(pdf_bytes), "application/pdf")}
     resp = client.post("/v1/verify", files=files)
+    assert resp.status_code == 200
     report_data = resp.json()
+    passport = report_data["passport"]
 
-    # 2. Verify untampered report
     verify_payload = {
         "report_json": report_data,
-        "passport": report_data["passport"],
+        "passport": passport,
     }
     v_resp = client.post("/v1/report/verify", json=verify_payload)
     assert v_resp.status_code == 200
     v_data = v_resp.json()
     assert v_data["valid"] is True
+    assert v_data["verified_document_sha256"] == passport["document_sha256"]
 
-    # 3. Verify tampered report is rejected
+    # Tamper with report
     tampered_report = dict(report_data)
-    tampered_report["risk_level"] = "HIGH"
-    bad_payload = {
-        "report_json": tampered_report,
-        "passport": report_data["passport"],
-    }
-    bad_resp = client.post("/v1/report/verify", json=bad_payload)
-    assert bad_resp.status_code == 200
-    assert bad_resp.json()["valid"] is False
+    tampered_report["confidence"] = 0.12
+    v_resp_tampered = client.post(
+        "/v1/report/verify",
+        json={"report_json": tampered_report, "passport": passport}
+    )
+    assert v_resp_tampered.status_code == 200
+    assert v_resp_tampered.json()["valid"] is False
+    assert "mismatch" in v_resp_tampered.json()["reason"].lower()

@@ -11,10 +11,11 @@ from app.checks.checksums import generate_verhoeff_check_digit
 
 
 def get_valid_synthetic_id() -> str:
-    """Generate an obviously synthetic 12-digit ID that satisfies the Verhoeff checksum."""
+    """Generate an obviously synthetic 12-digit ID that satisfies the Verhoeff checksum in 4-4-4 format."""
     base = "99998888777"
     check = generate_verhoeff_check_digit(base)
-    return f"{base}{check}"
+    raw = f"{base}{check}"
+    return f"{raw[:4]} {raw[4:8]} {raw[8:]}"
 
 
 def generate_synthetic_genuine_pdf() -> bytes:
@@ -90,8 +91,8 @@ def generate_tampered_text_edit() -> bytes:
     c.drawString(160, 680, "CERTIFICATE OF ACHIEVEMENT")
     c.setFont("Helvetica", 11)
     c.drawString(100, 620, "This is to certify that synthetic student Jane Doe")
-    # Intentional Verhoeff check-digit corruption
-    c.drawString(100, 560, "Registration ID: 999988887771")  # Corrupted check digit
+    # Intentional Verhoeff check-digit corruption in 4-4-4 Aadhaar format
+    c.drawString(100, 560, "Registration ID: 9999 8888 7771")  # Corrupted check digit
     c.drawString(100, 530, "Issue Date: 15/06/2023")
     c.drawString(100, 500, "Expiry Date: 15/06/2028")
     c.save()

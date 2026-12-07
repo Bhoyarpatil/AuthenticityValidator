@@ -1,5 +1,6 @@
 """Multi-format document ingestion engine (R1, P1)."""
 import io
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -13,52 +14,54 @@ from app.models.page import DocumentBundle, Page
 
 # Configure PIL safe decompression limit
 Image.MAX_IMAGE_PIXELS = settings.MAX_PIXELS
+_PDFIUM_LOCK = threading.Lock()
 
 
 def ingest_pdf(bundle: DocumentBundle) -> None:
     """Ingest a PDF document using pypdfium2 with pypdf fallback."""
-    # Attempt pypdfium2 first
-    try:
-        import pypdfium2 as pdfium
-        pdf = pdfium.PdfDocument(bundle.raw_bytes)
-        num_pages = len(pdf)
-        if num_pages > settings.MAX_PDF_PAGES:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"PDF page count ({num_pages}) exceeds maximum allowed ({settings.MAX_PDF_PAGES})."
-            )
-
-        for i in range(num_pages):
-            page_obj = pdf[i]
-            width, height = page_obj.get_size()
-
-            # Extract native text
-            textpage = page_obj.get_textpage()
-            text = textpage.get_text_range()
-
-            # Render page image (scale 2.0 = 144 dpi for clear visual analysis)
-            pil_image = None
-            try:
-                pil_image = page_obj.render(scale=2.0).to_pil().convert("RGB")
-            except Exception as e:
-                logger.debug(f"Failed to render page {i+1} to image: {e}")
-
-            bundle.pages.append(
-                Page(
-                    page_number=i + 1,
-                    width=float(width),
-                    height=float(height),
-                    text=text or "",
-                    image=pil_image,
+    # Attempt pypdfium2 first (protected with thread lock for thread safety)
+    with _PDFIUM_LOCK:
+        try:
+            import pypdfium2 as pdfium
+            pdf = pdfium.PdfDocument(bundle.raw_bytes)
+            num_pages = len(pdf)
+            if num_pages > settings.MAX_PDF_PAGES:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"PDF page count ({num_pages}) exceeds maximum allowed ({settings.MAX_PDF_PAGES})."
                 )
-            )
-        return
-    except ImportError:
-        logger.warning("pypdfium2 not installed; attempting pypdf fallback.")
-    except Exception as exc:
-        if isinstance(exc, HTTPException):
-            raise
-        logger.warning(f"pypdfium2 error: {exc}. Trying fallback.")
+
+            for i in range(num_pages):
+                page_obj = pdf[i]
+                width, height = page_obj.get_size()
+
+                # Extract native text
+                textpage = page_obj.get_textpage()
+                text = textpage.get_text_range()
+
+                # Render page image (scale 2.0 = 144 dpi for clear visual analysis)
+                pil_image = None
+                try:
+                    pil_image = page_obj.render(scale=2.0).to_pil().convert("RGB")
+                except Exception as e:
+                    logger.debug(f"Failed to render page {i+1} to image: {e}")
+
+                bundle.pages.append(
+                    Page(
+                        page_number=i + 1,
+                        width=float(width),
+                        height=float(height),
+                        text=text or "",
+                        image=pil_image,
+                    )
+                )
+            return
+        except ImportError:
+            logger.warning("pypdfium2 not installed; attempting pypdf fallback.")
+        except Exception as exc:
+            if isinstance(exc, HTTPException):
+                raise
+            logger.warning(f"pypdfium2 error: {exc}. Trying fallback.")
 
     # Fallback to pypdf
     try:
@@ -188,7 +191,7 @@ def ingest_document(
     filename: str,
     extension: str,
     mime_type: str,
-    temp_path: Path
+    temp_path: Path | None = None,
 ) -> DocumentBundle:
     """Ingest any supported document into a unified DocumentBundle (R1)."""
     sha256 = compute_sha256(raw_bytes)

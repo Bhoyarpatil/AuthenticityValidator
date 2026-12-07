@@ -85,6 +85,7 @@ class DocumentDnaRegistry:
         phash = compute_perceptual_hash(bundle)
         text_fp = compute_text_skeleton_hash(bundle.full_text)
         doc_sha256 = bundle.sha256
+        has_text = len(bundle.full_text.strip()) >= 30  # empty-text docs all share one skeleton: never a "match"
 
         near_duplicates = []
 
@@ -103,7 +104,7 @@ class DocumentDnaRegistry:
                     if dist <= 10:
                         p_match = True
 
-                if text_fp == row["text_fingerprint"]:
+                if text_fp == row["text_fingerprint"] and has_text:
                     t_match = True
 
                 if p_match or t_match:

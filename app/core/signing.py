@@ -14,11 +14,31 @@ from app.core.logging import logger
 from app.models.schemas import EvidencePassport
 
 
+def _normalize_for_canonical(obj: Any) -> Any:
+    """Recursively normalize objects for cross-platform canonical JSON (RFC 8785).
+
+    Converts integer floats (e.g. 100.0) to ints (100) so that JS JSON.stringify
+    and Python json.dumps match byte-for-byte. Excludes passport keys.
+    """
+    if isinstance(obj, dict):
+        return {k: _normalize_for_canonical(v) for k, v in obj.items() if k != "passport"}
+    elif isinstance(obj, (list, tuple)):
+        return [_normalize_for_canonical(x) for x in obj]
+    elif isinstance(obj, float) and obj.is_integer():
+        return int(obj)
+    return obj
+
+
 def get_canonical_json_bytes(data: dict[str, Any]) -> bytes:
-    """Serialize dictionary to canonical JSON representation (sorted keys, compact)."""
-    # Exclude passport field if present to ensure deterministic hash
-    clean_dict = {k: v for k, v in data.items() if k != "passport"}
-    return json.dumps(clean_dict, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+    """Serialize dictionary to canonical JSON representation (sorted keys, compact, UTF-8)."""
+    clean_dict = _normalize_for_canonical(data)
+    return json.dumps(
+        clean_dict,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        default=str,
+    ).encode("utf-8")
 
 
 def compute_sha256(data: bytes) -> str:

@@ -12,7 +12,6 @@ def generate_confidence_boosters(
     """Generate concrete, actionable inputs to elevate document trust level (C2)."""
     boosters: list[ConfidenceBooster] = []
 
-    # If document has high severity findings
     has_high = any(f.severity == Severity.HIGH for f in findings)
     if has_high:
         boosters.append(
@@ -25,8 +24,18 @@ def generate_confidence_boosters(
         )
         return boosters
 
-    # Trust level specific boosters
-    if trust_level == TrustLevel.L0:
+    if context.get("ocr_unverifiable") or context.get("no_readable_text"):
+        boosters.append(
+            ConfidenceBooster(
+                booster_id="provide_readable_copy",
+                target_trust_level=TrustLevel.L1,
+                recommendation="Upload a sharper scan (300 dpi or higher) or the original digital file, and make "
+                               "sure the OCR engine (Tesseract with eng+hin+mar) is installed.",
+                benefit="Allows dates, figures and identifiers to be read and checked for consistency."
+            )
+        )
+
+    if trust_level == TrustLevel.L0 and not context.get("no_readable_text"):
         boosters.append(
             ConfidenceBooster(
                 booster_id="provide_complete_metadata",
@@ -42,27 +51,32 @@ def generate_confidence_boosters(
                 ConfidenceBooster(
                     booster_id="provide_digitally_signed_pdf",
                     target_trust_level=TrustLevel.L2,
-                    recommendation="Obtain and submit the digitally signed PDF containing an intact X.509 cryptographic signature.",
-                    benefit="Elevates trust to Level L2 via mathematical proof of document integrity and issuer identity."
-                )
-            )
-        if not context.get("has_verifiable_qr"):
-            boosters.append(
-                ConfidenceBooster(
-                    booster_id="provide_qr_coded_copy",
-                    target_trust_level=TrustLevel.L2,
-                    recommendation="Ensure the document includes an official machine-readable QR verification code.",
-                    benefit="Allows automated cryptographic payload decoding."
+                    recommendation="Obtain and submit the digitally signed PDF containing an intact X.509 "
+                                   "signature from a trusted issuer (configure TRUSTED_CA_CERT_DIR for its root).",
+                    benefit="Elevates trust to Level L2 via mathematical proof that the document is unchanged "
+                            "since the issuer signed it."
                 )
             )
 
     if trust_level in (TrustLevel.L0, TrustLevel.L1, TrustLevel.L2):
         if not context.get("reference_matched"):
+            comparison = context.get("reference_comparison")
+            status = getattr(comparison, "status", "not_supplied")
+            advice = {
+                "identical_file": "The reference you supplied is the same file as the upload; supply a separate, "
+                                  "known-genuine document of the same type.",
+                "type_mismatch": "The reference you supplied is a different document type; supply a known-genuine "
+                                 "document of the same type from the same issuer.",
+                "unreadable": "The reference could not be read; supply a clearer copy.",
+                "compared_differences": "The reference disagrees with the upload; confirm that the reference is "
+                                        "genuine and is a copy of the same document.",
+                "compared_inconclusive": "The reference had too little comparable content; supply a fuller sample.",
+            }.get(status, "Upload a known genuine reference document or sample certificate from the same issuer.")
             boosters.append(
                 ConfidenceBooster(
                     booster_id="upload_genuine_reference",
                     target_trust_level=TrustLevel.L3,
-                    recommendation="Upload a known genuine reference document or sample certificate from the same issuer.",
+                    recommendation=advice,
                     benefit="Unlocks Level L3 trust through differential field and layout comparative analysis."
                 )
             )
@@ -71,8 +85,9 @@ def generate_confidence_boosters(
                 ConfidenceBooster(
                     booster_id="register_template",
                     target_trust_level=TrustLevel.L3,
-                    recommendation="Register an official layout template for this certificate type in the Template Registry.",
-                    benefit="Guarantees alignment against authorized organizational layout signatures."
+                    recommendation="Register an official layout template for this certificate type in the "
+                                   "Template Registry.",
+                    benefit="Allows comparison against an authorised organisational layout."
                 )
             )
 
@@ -81,8 +96,9 @@ def generate_confidence_boosters(
             ConfidenceBooster(
                 booster_id="enable_issuer_connector",
                 target_trust_level=TrustLevel.L4,
-                recommendation="Enable network connectivity and issuer verification connector to query issuing registry.",
-                benefit="Achieves maximum Level L4 Trust through direct real-time issuer confirmation."
+                recommendation="Verify directly with the issuing institution (an issuer connector is not "
+                               "implemented in this build).",
+                benefit="Direct issuer confirmation is the only way to reach Level L4."
             )
         )
 
